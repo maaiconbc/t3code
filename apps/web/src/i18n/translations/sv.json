@@ -23277,5 +23277,9 @@
   "f706aecb14cff5d5": ["Indata: ", ["tokens"], ", ", ["cached"], " cachade"],
   "4dfea773d58f15a8": ["Indata: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Utdata: ", ["tokens"]],
-  "eaf3beb8101eccd9": "Inget valt"
+  "eaf3beb8101eccd9": "Inget valt",
+  "746917d7771fad71": "Användningsgränser för alla konton",
+  "22489c2d5aa6610f": "Användningsgränser i namnlisten",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% kvar"],
+  "2c29156714746297": [["name"], ": gränser är inte tillgängliga"]
 }

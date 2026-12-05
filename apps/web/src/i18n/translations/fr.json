@@ -23543,5 +23543,9 @@
   "f706aecb14cff5d5": ["Entrée : ", ["tokens"], ", ", ["cached"], " en cache"],
   "4dfea773d58f15a8": ["Entrée : ", ["tokens"]],
   "a9de1f058a7e1f55": ["Sortie : ", ["tokens"]],
-  "eaf3beb8101eccd9": "Aucune sélection"
+  "eaf3beb8101eccd9": "Aucune sélection",
+  "746917d7771fad71": "Limites d’utilisation de tous les comptes",
+  "22489c2d5aa6610f": "Limites d’utilisation dans la barre de titre",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% restant"],
+  "2c29156714746297": [["name"], " : limites indisponibles"]
 }

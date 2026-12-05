@@ -25084,5 +25084,9 @@
   "f706aecb14cff5d5": ["Wejście: ", ["tokens"], ", ", ["cached"], " z pamięci podręcznej"],
   "4dfea773d58f15a8": ["Wejście: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Wyjście: ", ["tokens"]],
-  "eaf3beb8101eccd9": "Nic nie wybrano"
+  "eaf3beb8101eccd9": "Nic nie wybrano",
+  "746917d7771fad71": "Limity użycia wszystkich kont",
+  "22489c2d5aa6610f": "Limity użycia na pasku tytułu",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% pozostało"],
+  "2c29156714746297": [["name"], ": limity niedostępne"]
 }

@@ -23506,5 +23506,9 @@
   "f706aecb14cff5d5": ["Eingabe: ", ["tokens"], ", ", ["cached"], " im Cache"],
   "4dfea773d58f15a8": ["Eingabe: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Ausgabe: ", ["tokens"]],
-  "eaf3beb8101eccd9": "Nichts ausgewählt"
+  "eaf3beb8101eccd9": "Nichts ausgewählt",
+  "746917d7771fad71": "Nutzungslimits aller Konten",
+  "22489c2d5aa6610f": "Nutzungslimits in der Titelleiste",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% übrig"],
+  "2c29156714746297": [["name"], ": Limits nicht verfügbar"]
 }

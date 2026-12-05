@@ -379,6 +379,8 @@ import {
 } from "./chat/PanelLayoutControls";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
+import { TitlebarUsageLimits } from "./chat/ThreadDetailsUsage";
+import { resolveThreadDetailsVisibility } from "./chat/threadDetailsItems";
 import { NoActiveThreadState } from "./NoActiveThreadState";
 import {
   offersWorkspaceModes,
@@ -765,6 +767,9 @@ export default function ChatView(props: ChatViewProps) {
   })();
   const settings = useEnvironmentSettings(environmentId);
   const clientSettingsHydrated = useClientSettingsHydrated();
+  const showTitlebarUsage = useClientSettings(
+    (settings) => resolveThreadDetailsVisibility(settings).titlebarUsage,
+  );
   const timestampFormat = settings.timestampFormat;
   const navigate = useNavigate();
   // Selects a quote link's location only: any other navigation would render the outgoing
@@ -3964,6 +3969,12 @@ export default function ChatView(props: ChatViewProps) {
       onToggleMaximized={toggleRightPanelMaximizedStable}
       maximizeShortcutLabel={rightPanelMaximizeShortcutLabel}
     >
+      {showTitlebarUsage ? (
+        <TitlebarUsageLimits
+          providers={providerStatuses}
+          sources={serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES}
+        />
+      ) : null}
       {panelToggleControls}
     </WorkspaceTitlebarControls>
   );

@@ -32,6 +32,7 @@ import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
+import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
   nextPoolReset,
@@ -101,6 +102,155 @@ export function ThreadDetailsUsage({
         )}
         {quotas.map(({ key, accountLabel, window }) => (
           <LimitRow key={key} window={window} now={now} accountLabel={accountLabel} />
+        ))}
+      </div>
+    </ThreadDetailsSection>
+  );
+}
+
+/** Each enabled provider that reports limits. One that can't read them yet, such as before a sign-in, keeps its place with no windows. */
+function useAllAccountLimits(
+  providers: readonly ServerProvider[],
+  sources: UsageLimitSourceSnapshots,
+) {
+  const nowMinute = useNowMinute();
+  const now = Date.parse(`${nowMinute}:00Z`);
+  const accounts = providers.flatMap((provider) => {
+    if (!provider.enabled) return [];
+    const resolved = resolveThreadDetailsLimits(provider.instanceId, null, providers, sources, now);
+    if (!resolved) return [];
+    const windows =
+      resolved.kind === "pool"
+        ? resolved.windows.map((window) => ({
+            kind: window.kind,
+            label: window.label,
+            left: window.remainingPercent,
+          }))
+        : limitsNotice(resolved.limits) !== null
+          ? []
+          : resolved.limits.windows.map((window) => ({
+              kind: window.kind,
+              label: window.label,
+              left: remainingPercent(window),
+            }));
+    return [{ provider, resolved, windows }];
+  });
+  return { accounts, now };
+}
+
+/** Each account's icon and its tightest 5-hour window's room left, compact enough for the title bar. */
+export function TitlebarUsageLimits({
+  providers,
+  sources,
+}: Pick<ThreadDetailsUsageInput, "providers" | "sources">) {
+  const gt = useGT();
+  const m = useMessages();
+  const { accounts } = useAllAccountLimits(providers, sources);
+  if (accounts.length === 0) return null;
+  return (
+    <div
+      className="mr-1 flex shrink-0 items-center gap-0.5 border-r border-border pr-1.5"
+      data-titlebar-usage-limits
+    >
+      {accounts.map(({ provider, resolved, windows }) => {
+        const name = provider.displayName ?? provider.driver;
+        // The 5-hour session window when the account has one; weekly room shows in the tooltip.
+        const sessions = windows.filter((window) => window.kind === "session");
+        const shown = sessions.length > 0 ? sessions : windows;
+        const left = shown.length > 0 ? Math.min(...shown.map((window) => window.left)) : null;
+        const tone = left === null ? null : limitTone(left);
+        const notice = resolved.kind === "instance" ? limitsNotice(resolved.limits, m) : null;
+        return (
+          <Tooltip key={provider.instanceId}>
+            <TooltipTrigger
+              render={
+                <Link
+                  to="/usage"
+                  aria-label={
+                    left === null
+                      ? gt`${{ name }}: limits unavailable`
+                      : gt`${{ name }}: ${{ left }}% left`
+                  }
+                  className="flex h-7 items-center gap-2 rounded-md px-2 text-xs font-medium tabular-nums hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none"
+                />
+              }
+            >
+              <ProviderInstanceIcon
+                driverKind={provider.driver}
+                displayName={name}
+                accentColor={provider.accentColor}
+                size="compact"
+                // Initials tell apart accounts that share one logo, such as two Codex logins.
+                showBadge={accounts.some(
+                  (other) =>
+                    other.provider !== provider && other.provider.driver === provider.driver,
+                )}
+                indicatorBackground="var(--background)"
+              />
+              <span
+                className={cn(
+                  tone === "error"
+                    ? "text-error-foreground"
+                    : tone === "warning"
+                      ? "text-warning-foreground"
+                      : "text-muted-foreground",
+                )}
+              >
+                {left === null ? "–" : `${left}%`}
+              </span>
+            </TooltipTrigger>
+            <TooltipPopup side="bottom">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-foreground">{name}</span>
+                {notice && windows.length === 0 ? (
+                  <span className="text-muted-foreground">{notice}</span>
+                ) : null}
+                {windows.map((window) => (
+                  <span key={window.label} className="text-muted-foreground">
+                    {gt`${{ label: window.label }}: ${{ left: window.left }}% left`}
+                  </span>
+                ))}
+              </div>
+            </TooltipPopup>
+          </Tooltip>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Every enabled provider's limit windows at once, so each account's room stays in view. */
+export function ThreadDetailsAllUsage({
+  providers,
+  sources,
+}: Pick<ThreadDetailsUsageInput, "providers" | "sources"> & {
+  readonly environmentId: EnvironmentId;
+}) {
+  const gt = useGT();
+  const { accounts, now } = useAllAccountLimits(providers, sources);
+  if (accounts.length === 0) return null;
+
+  return (
+    <ThreadDetailsSection
+      headingId="thread-details-all-usage-heading"
+      title={gt`Usage limits for all accounts`}
+      showHeading={false}
+      data-thread-details-compact-rows
+    >
+      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+        {accounts.map(({ provider, resolved }) => (
+          <div key={provider.instanceId} className="col-span-3 grid grid-cols-subgrid">
+            <span className="col-span-3 truncate px-2.5 pt-1 font-medium text-foreground/80">
+              {provider.displayName ?? provider.driver}
+            </span>
+            {resolved.kind === "pool" ? (
+              resolved.windows.map((window) => (
+                <PoolRow key={window.id} window={window} now={now} />
+              ))
+            ) : (
+              <InstanceRows limits={resolved.limits} now={now} />
+            )}
+          </div>
         ))}
       </div>
     </ThreadDetailsSection>
