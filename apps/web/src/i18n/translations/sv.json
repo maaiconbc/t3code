@@ -23601,5 +23601,9 @@
   "1c62629150f90c20": "Alla repon som ägaren har",
   "d474542c17ada902": "Lägg till åsidosättning",
   "8077d6efcae6cf94": "Läser in ärenden",
-  "cd87cdd348f8dc82": "Kunde inte läsa in ärenden"
+  "cd87cdd348f8dc82": "Kunde inte läsa in ärenden",
+  "746917d7771fad71": "Användningsgränser för alla konton",
+  "22489c2d5aa6610f": "Användningsgränser i namnlisten",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% kvar"],
+  "2c29156714746297": [["name"], ": gränser är inte tillgängliga"]
 }

@@ -23460,5 +23460,9 @@
   "1c62629150f90c20": "All of this owner's repositories",
   "d474542c17ada902": "Add override",
   "8077d6efcae6cf94": "Loading issues",
-  "cd87cdd348f8dc82": "Could not load issues"
+  "cd87cdd348f8dc82": "Could not load issues",
+  "746917d7771fad71": "Usage limits for all accounts",
+  "22489c2d5aa6610f": "Usage limits in title bar",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% left"],
+  "2c29156714746297": [["name"], ": limits unavailable"]
 }

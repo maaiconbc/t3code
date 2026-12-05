@@ -23768,5 +23768,9 @@
   "1c62629150f90c20": "Todos los repositorios de este propietario",
   "d474542c17ada902": "Añadir anulación",
   "8077d6efcae6cf94": "Cargando issues",
-  "cd87cdd348f8dc82": "No se pudieron cargar las issues"
+  "cd87cdd348f8dc82": "No se pudieron cargar las issues",
+  "746917d7771fad71": "Límites de uso de todas las cuentas",
+  "22489c2d5aa6610f": "Límites de uso en la barra de título",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% restante"],
+  "2c29156714746297": [["name"], ": límites no disponibles"]
 }

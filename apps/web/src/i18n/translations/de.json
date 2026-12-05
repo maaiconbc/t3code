@@ -23839,5 +23839,9 @@
   "1c62629150f90c20": "Alle Repositorys dieses Besitzers",
   "d474542c17ada902": "Überschreibung hinzufügen",
   "8077d6efcae6cf94": "Issues werden geladen",
-  "cd87cdd348f8dc82": "Issues konnten nicht geladen werden"
+  "cd87cdd348f8dc82": "Issues konnten nicht geladen werden",
+  "746917d7771fad71": "Nutzungslimits aller Konten",
+  "22489c2d5aa6610f": "Nutzungslimits in der Titelleiste",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% übrig"],
+  "2c29156714746297": [["name"], ": Limits nicht verfügbar"]
 }

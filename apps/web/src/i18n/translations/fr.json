@@ -23876,5 +23876,9 @@
   "1c62629150f90c20": "Tous les dépôts de ce propriétaire",
   "d474542c17ada902": "Ajouter un remplacement",
   "8077d6efcae6cf94": "Chargement des tickets",
-  "cd87cdd348f8dc82": "Impossible de charger les tickets"
+  "cd87cdd348f8dc82": "Impossible de charger les tickets",
+  "746917d7771fad71": "Limites d’utilisation de tous les comptes",
+  "22489c2d5aa6610f": "Limites d’utilisation dans la barre de titre",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% restant"],
+  "2c29156714746297": [["name"], " : limites indisponibles"]
 }
