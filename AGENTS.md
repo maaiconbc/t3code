@@ -159,3 +159,7 @@ Read the matching doc before changing code in that area; code review enforces th
 ## Fork rule: no personal data
 
 - Never commit or push personal data: API keys, tokens, `auth.json`, passwords, account or workspace IDs, emails, or machine paths such as `/Users/<name>`. Check the staged diff before every commit, and stop and ask if anything looks personal.
+
+## Fork: updating T3 Code Dev
+
+- When asked to update T3 Code Dev ("atualiza o T3 Code Dev"), run `fork/update.sh` and report its output. It rebases `main` on `upstream/main`, runs checks, pushes, builds with `fork/t3code-dev-build.patch`, and swaps the app in `/Applications` in the background. On a rebase conflict it stops without changes; resolve it with the user, keeping this fork's commits.
