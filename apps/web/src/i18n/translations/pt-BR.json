@@ -22746,5 +22746,9 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Itens de navegação: ", ["enabled"], " de ", ["total"], " ativados"]
+  "4ffc7bec32e0b867": ["Itens de navegação: ", ["enabled"], " de ", ["total"], " ativados"],
+  "746917d7771fad71": "Limites de uso de todas as contas",
+  "22489c2d5aa6610f": "Limites de uso na barra de título",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% restante"],
+  "2c29156714746297": [["name"], ": limites indisponíveis"]
 }

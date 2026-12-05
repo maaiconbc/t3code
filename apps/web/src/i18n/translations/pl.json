@@ -24367,5 +24367,9 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]]
+  "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]],
+  "746917d7771fad71": "Limity użycia wszystkich kont",
+  "22489c2d5aa6610f": "Limity użycia na pasku tytułu",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% pozostało"],
+  "2c29156714746297": [["name"], ": limity niedostępne"]
 }

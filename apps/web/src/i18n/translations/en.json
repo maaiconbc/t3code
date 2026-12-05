@@ -22438,5 +22438,9 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Navigation entries: ", ["enabled"], " of ", ["total"], " on"]
+  "4ffc7bec32e0b867": ["Navigation entries: ", ["enabled"], " of ", ["total"], " on"],
+  "746917d7771fad71": "Usage limits for all accounts",
+  "22489c2d5aa6610f": "Usage limits in title bar",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% left"],
+  "2c29156714746297": [["name"], ": limits unavailable"]
 }

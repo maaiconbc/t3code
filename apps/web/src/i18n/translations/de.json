@@ -22798,5 +22798,9 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Navigationseinträge: ", ["enabled"], " von ", ["total"], " an"]
+  "4ffc7bec32e0b867": ["Navigationseinträge: ", ["enabled"], " von ", ["total"], " an"],
+  "746917d7771fad71": "Nutzungslimits aller Konten",
+  "22489c2d5aa6610f": "Nutzungslimits in der Titelleiste",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% übrig"],
+  "2c29156714746297": [["name"], ": Limits nicht verfügbar"]
 }
