@@ -109,3 +109,7 @@ Correct outdated guidance in place. Most changes need no new docs.
 
 - Keep `docs/internals/` for durable decisions, cross-component constraints and traps the code can't explain. Link to source. Skip field lists, control flow, file catalogs and PR summaries. Comment only on a constraint the code cannot show (1–4 lines).
 - `docs/user/` helps users accomplish tasks. Maintainer runbooks belong in `docs/operations/`. Track work in issues or project items. Keep plans, research and scratch files outside the worktree.
+
+## Fork rule: no personal data
+
+- Never commit or push personal data: API keys, tokens, `auth.json`, passwords, account or workspace IDs, emails, or machine paths such as `/Users/<name>`. Check the staged diff before every commit, and stop and ask if anything looks personal.
