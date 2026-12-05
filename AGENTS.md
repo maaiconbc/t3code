@@ -116,4 +116,4 @@ Correct outdated guidance in place. Most changes need no new docs.
 
 ## Fork: updating T3 Code Dev
 
-- When asked to update T3 Code Dev ("atualiza o T3 Code Dev"), run `fork/update.sh` and report its output. It rebases `main` on `upstream/main`, runs checks, pushes, builds with `fork/t3code-dev-build.patch`, and swaps the app in `/Applications` in the background. On a rebase conflict it stops without changes; resolve it with the user, keeping this fork's commits.
+- When asked to update T3 Code Dev ("atualiza o T3 Code Dev"), run `fork/update.sh` and report its output. `fork/README.md` explains the fork and the update flow. It rebases `main` on `upstream/main`, runs checks, pushes, builds with `fork/t3code-dev-build.patch`, and swaps the app in `/Applications` in the background. On a rebase conflict it stops without changes; resolve it with the user, keeping this fork's commits.
