@@ -13026,5 +13026,9 @@
   "b6a3887f9f88accc": ["Blandat · ansluten på ", ["count"], " av ", ["total"]],
   "48f84d1e9a268072": ["Blandat · inloggad på ", ["count"], " av ", ["total"]],
   "e093287cf174e3bb": "Ingen behörighet att ändra",
-  "2b2a670d42a82cb0": "Avstängd"
+  "2b2a670d42a82cb0": "Avstängd",
+  "746917d7771fad71": "Användningsgränser för alla konton",
+  "22489c2d5aa6610f": "Användningsgränser i namnlisten",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% kvar"],
+  "2c29156714746297": [["name"], ": gränser är inte tillgängliga"]
 }

@@ -14153,5 +14153,9 @@
   "b6a3887f9f88accc": ["Różnie · połączono na ", ["count"], " z ", ["total"]],
   "48f84d1e9a268072": ["Różnie · zalogowano na ", ["count"], " z ", ["total"]],
   "e093287cf174e3bb": "Brak uprawnień do zmiany",
-  "2b2a670d42a82cb0": "Wyłączone"
+  "2b2a670d42a82cb0": "Wyłączone",
+  "746917d7771fad71": "Limity użycia wszystkich kont",
+  "22489c2d5aa6610f": "Limity użycia na pasku tytułu",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% pozostało"],
+  "2c29156714746297": [["name"], ": limity niedostępne"]
 }

@@ -23,6 +23,7 @@ import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
 import {
   ThreadDetailsContext,
+  ThreadDetailsAllUsage,
   ThreadDetailsUsage,
   type ThreadDetailsUsageInput,
 } from "./ThreadDetailsUsage";
@@ -350,6 +351,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               {...props.usage}
               environmentId={props.environmentId}
               cwd={props.gitCwd}
+            />
+          ) : null,
+          allUsage: visible.allUsage ? (
+            <ThreadDetailsAllUsage
+              providers={props.usage.providers}
+              sources={props.usage.sources}
+              environmentId={props.environmentId}
             />
           ) : null,
           context:

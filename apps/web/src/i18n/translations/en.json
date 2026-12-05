@@ -12752,5 +12752,9 @@
   "b6a3887f9f88accc": ["Mixed · connected on ", ["count"], " of ", ["total"]],
   "48f84d1e9a268072": ["Mixed · signed in on ", ["count"], " of ", ["total"]],
   "e093287cf174e3bb": "No permission to change it",
-  "2b2a670d42a82cb0": "Turned off"
+  "2b2a670d42a82cb0": "Turned off",
+  "746917d7771fad71": "Usage limits for all accounts",
+  "22489c2d5aa6610f": "Usage limits in title bar",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% left"],
+  "2c29156714746297": [["name"], ": limits unavailable"]
 }
