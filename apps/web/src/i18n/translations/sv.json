@@ -12881,5 +12881,9 @@
   "bb1270b2126e33f3": ["På ", ["count"], " miljöer"],
   "7411bdeb7cecff5d": ["Logga ut alla andra klienter på ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Logga ut alla andra klienter på ", ["count"], " miljöer?"],
-  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."]
+  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."],
+  "746917d7771fad71": "Användningsgränser för alla konton",
+  "22489c2d5aa6610f": "Användningsgränser i namnlisten",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% kvar"],
+  "2c29156714746297": [["name"], ": gränser är inte tillgängliga"]
 }

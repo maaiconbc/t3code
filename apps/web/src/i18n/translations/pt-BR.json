@@ -13101,5 +13101,9 @@
   "bb1270b2126e33f3": ["Em ", ["count"], " ambientes"],
   "7411bdeb7cecff5d": ["Desconectar todos os outros clientes em ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Desconectar todos os outros clientes em ", ["count"], " ambientes?"],
-  "5effc6199cade99e": ["Os vínculos de outras máquinas param de funcionar: ", ["machines"], "."]
+  "5effc6199cade99e": ["Os vínculos de outras máquinas param de funcionar: ", ["machines"], "."],
+  "746917d7771fad71": "Limites de uso de todas as contas",
+  "22489c2d5aa6610f": "Limites de uso na barra de título",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% restante"],
+  "2c29156714746297": [["name"], ": limites indisponíveis"]
 }

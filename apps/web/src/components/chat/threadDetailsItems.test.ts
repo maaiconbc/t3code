@@ -62,6 +62,7 @@ describe("thread details items", () => {
       "relationships",
       "tasks",
       "usage",
+      "allUsage",
       "context",
       "machineLoad",
       "environment",

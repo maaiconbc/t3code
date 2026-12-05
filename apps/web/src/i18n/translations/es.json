@@ -13141,5 +13141,9 @@
   "bb1270b2126e33f3": ["En ", ["count"], " entornos"],
   "7411bdeb7cecff5d": ["¿Cerrar la sesión de los demás clientes en ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["¿Cerrar la sesión de los demás clientes en ", ["count"], " entornos?"],
-  "5effc6199cade99e": ["Los vínculos de otros equipos dejan de funcionar: ", ["machines"], "."]
+  "5effc6199cade99e": ["Los vínculos de otros equipos dejan de funcionar: ", ["machines"], "."],
+  "746917d7771fad71": "Límites de uso de todas las cuentas",
+  "22489c2d5aa6610f": "Límites de uso en la barra de título",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% restante"],
+  "2c29156714746297": [["name"], ": límites no disponibles"]
 }

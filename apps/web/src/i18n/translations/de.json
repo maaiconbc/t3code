@@ -13395,5 +13395,9 @@
   "bb1270b2126e33f3": ["Auf ", ["count"], " Umgebungen"],
   "7411bdeb7cecff5d": ["Alle anderen Clients auf ", ["environment"], " abmelden?"],
   "a3ba97233cdeb61c": ["Alle anderen Clients auf ", ["count"], " Umgebungen abmelden?"],
-  "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."]
+  "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."],
+  "746917d7771fad71": "Nutzungslimits aller Konten",
+  "22489c2d5aa6610f": "Nutzungslimits in der Titelleiste",
+  "f0c100b721c72b97": [["name"], ": ", ["left"], "% übrig"],
+  "2c29156714746297": [["name"], ": Limits nicht verfügbar"]
 }
