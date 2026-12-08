@@ -2,8 +2,9 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
-  SettingsIcon,
+  CircleCheckIcon,
   GiftIcon,
+  SettingsIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
@@ -223,27 +224,50 @@ function SidebarUtilityItem({
   icon,
   label,
   onClick,
+  count,
+  expanded,
+  sidebarRow,
 }: {
   icon: ReactNode;
   label: string;
   onClick: () => void;
+  count?: number;
+  expanded?: boolean;
+  sidebarRow?: string;
 }) {
   return (
     // Shrinks only when the footer row runs out of room.
     <SidebarMenuItem className="min-w-0 *:max-w-full">
       <SharedTooltipTrigger
         render={
-          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
+          <SidebarMenuButton
+            aria-expanded={expanded}
+            aria-label={label}
+            data-sidebar-row={sidebarRow}
+            isActive={expanded === true}
+            onClick={onClick}
+            size="icon"
+          >
             {icon}
           </SidebarMenuButton>
         }
-        label={label}
+        label={count === undefined ? label : `${label} (${count})`}
       />
     </SidebarMenuItem>
   );
 }
 
-const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+type SettledShelfControl = {
+  count: number;
+  expanded: boolean;
+  onToggle: () => void;
+};
+
+const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
+  settled,
+}: {
+  settled: SettledShelfControl;
+}) {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
@@ -361,6 +385,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           />
         </>
       )}
+      <SidebarUtilityItem
+        icon={<CircleCheckIcon aria-hidden />}
+        label={gt({ context: "sidebar section" })`Settled`}
+        onClick={settled.onToggle}
+        count={settled.count}
+        expanded={settled.expanded}
+        sidebarRow="shelf:settled"
+      />
       <SidebarThreadUndoNotice />
       <SidebarHostPressureWarning />
       <SidebarUpdatePill />
@@ -370,8 +402,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
 
 export const SidebarChromeFooter = memo(function SidebarChromeFooter({
   isElectron,
+  settled,
 }: {
   isElectron: boolean;
+  settled: SettledShelfControl;
 }) {
   return (
     <SidebarFooter className="@container">
@@ -381,7 +415,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
         <SidebarUpdateArchitectureWarning />
       </div>
       <div className={cn(isElectron && "drag-region")}>
-        <SidebarUtilityMenu />
+        <SidebarUtilityMenu settled={settled} />
       </div>
     </SidebarFooter>
   );
