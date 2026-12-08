@@ -63,6 +63,16 @@ index a8ddf5bf4e..0806b2dc86 100644
  const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
  
  const BuildPlatform = Schema.Literals(["mac", "linux", "win"]);
+@@ -2780,3 +2780,3 @@
+     return {
+-      macIconPng: BRAND_ASSET_PATHS.nightlyMacIconPng,
++      macIconPng: "fork/assets/titanio-macos-1024.png",
+       linuxIconPng: BRAND_ASSET_PATHS.nightlyLinuxIconPng,
+@@ -2787,3 +2787,3 @@
+   return {
+-    macIconPng: BRAND_ASSET_PATHS.productionMacIconPng,
++    macIconPng: "fork/assets/titanio-macos-1024.png",
+     linuxIconPng: BRAND_ASSET_PATHS.productionLinuxIconPng,
 @@ -2803,9 +2803,7 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
  }
  

@@ -91,10 +91,6 @@ vi.mock("../commandPaletteBus", () => ({
   openCommandPalette: vi.fn(),
   isCommandPaletteOpen: () => false,
 }));
-vi.mock("./sidebar/SidebarChrome", () => ({
-  SidebarChromeHeader: () => null,
-  SidebarChromeFooter: () => null,
-}));
 
 function project(id: string): Project {
   return {
@@ -700,6 +696,33 @@ describe("sidebar thread click", () => {
   });
 });
 
+it("shows all threads in an expanded project folder", async () => {
+  using stack = new DisposableStack();
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
+  const groupedProject = project("grouped");
+  vi.mocked(useProjects).mockReturnValue([groupedProject]);
+  vi.mocked(useQuietThreadShells).mockReturnValue(
+    Array.from({ length: 13 }, (_, index) => threadShell(groupedProject.id, index)),
+  );
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const folder = screen.getByTestId("sidebar-project-folder").getByRole("button", {
+    name: "grouped",
+    exact: true,
+  });
+  await expect.element(folder).toHaveAttribute("aria-expanded", "true");
+  const rowId = folder.element().getAttribute("data-sidebar-row");
+  expect(screen.container.querySelectorAll(`[data-sidebar-parent="${rowId}"]`)).toHaveLength(13);
+  await expect
+    .element(screen.getByRole("button", { name: /^Show \d+ more$/ }))
+    .not.toBeInTheDocument();
+});
+
 describe("sidebar settled pagination", () => {
   it("retries a failed page without revealing another one", async () => {
     // Threads below `loaded` are listed; a page past them fails while `failing` is set.
@@ -749,10 +772,12 @@ describe("sidebar settled pagination", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    const shelf = screen.container.querySelector<HTMLElement>(
-      '[data-sidebar-row="shelf:settled"]',
-    )!;
-    if (shelf.getAttribute("aria-expanded") === "false") await act(() => shelf.click());
+    const shelf = screen.getByRole("button", { name: "Settled", exact: true }).element();
+    const usage = screen.getByRole("button", { name: "Usage", exact: true }).element();
+    expect(usage.parentElement?.nextElementSibling).toBe(shelf.parentElement);
+    if (shelf.getAttribute("aria-expanded") === "false") {
+      await act(() => (shelf as HTMLButtonElement).click());
+    }
     const settledRows = () =>
       screen.container.querySelectorAll(
         '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
@@ -773,6 +798,10 @@ describe("sidebar settled pagination", () => {
     await act(() => (retryButton.element() as HTMLButtonElement).click());
     await expect.element(moreButton).toBeInTheDocument();
     expect(settledRows()).toBe(35);
+
+    await act(() => (shelf as HTMLButtonElement).click());
+    expect(shelf).toHaveAttribute("aria-expanded", "false");
+    expect(settledRows()).toBe(0);
   });
 });
 
