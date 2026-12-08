@@ -23,7 +23,7 @@ Código: `apps/web/src/components/chat/ThreadDetailsUsage.tsx`, `threadDetailsIt
 
 Os dois apps podem ficar abertos ao mesmo tempo, sem mexer nos dados um do outro.
 
-Os ajustes que transformam o código no app "T3 Code Dev" (nome, identidade, pasta de dados, atualização desligada) ficam em `fork/t3code-dev-build.patch`. Eles entram só na hora do build e não ficam no código.
+Os ajustes que transformam o código no app "T3 Code Dev" (nome, identidade, pasta de dados, atualização desligada e ícone Titânio do macOS) ficam em `fork/t3code-dev-build.patch`. Eles entram só na hora do build e não ficam no código.
 
 ## Como atualizar
 
