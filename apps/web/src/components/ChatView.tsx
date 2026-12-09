@@ -4193,6 +4193,12 @@ export default function ChatView(props: ChatViewProps) {
     />
   );
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
+  const titlebarUsageLimits = showTitlebarUsage ? (
+    <TitlebarUsageLimits
+      providers={providerStatuses}
+      sources={serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES}
+    />
+  ) : null;
   const panelLayoutControls = (
     <WorkspaceTitlebarControls
       showMaximizeControl={!shouldUsePlanSidebarSheet}
@@ -4202,12 +4208,7 @@ export default function ChatView(props: ChatViewProps) {
       onToggleMaximized={toggleRightPanelMaximizedStable}
       maximizeShortcutLabel={rightPanelMaximizeShortcutLabel}
     >
-      {showTitlebarUsage ? (
-        <TitlebarUsageLimits
-          providers={providerStatuses}
-          sources={serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES}
-        />
-      ) : null}
+      {inlineRightPanelOwnsTitleBar ? null : titlebarUsageLimits}
       {panelToggleControls}
     </WorkspaceTitlebarControls>
   );
@@ -4300,6 +4301,8 @@ export default function ChatView(props: ChatViewProps) {
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
             />
+            {/* The right panel's titlebar is too narrow for the limits, so they move here. */}
+            {inlineRightPanelOwnsTitleBar ? titlebarUsageLimits : null}
           </header>
         )}
 
