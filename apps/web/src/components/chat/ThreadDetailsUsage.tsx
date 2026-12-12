@@ -17,6 +17,24 @@ import {
   usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import {
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { restrictToHorizontalAxis, restrictToParentElement } from "@dnd-kit/modifiers";
+import {
+  SortableContext,
+  arrayMove,
+  horizontalListSortingStrategy,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { Link } from "@tanstack/react-router";
 import { groupBy } from "effect/Array";
 import * as Schema from "effect/Schema";
@@ -25,7 +43,11 @@ import { ChevronDownIcon, TrendingUpIcon } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
-import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
+import {
+  updateClientSettings,
+  useClientSettings,
+  usePrimarySettings,
+} from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
@@ -327,84 +349,150 @@ function useAllAccountLimits(
   return { accounts, now };
 }
 
-/** Each account's icon and its tightest 5-hour window's room left, compact enough for the title bar. */
+/** Each account's icon and its tightest 5-hour window's room left, compact enough for the title bar. Drag to reorder. */
 export function TitlebarUsageLimits({
   providers,
   sources,
 }: Pick<ThreadDetailsUsageInput, "providers" | "sources">) {
+  const { accounts } = useAllAccountLimits(providers, sources);
+  const order = useClientSettings((settings) => settings.titlebarUsageOrder);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    // Space only: Enter keeps opening the usage page.
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] },
+    }),
+  );
+  // Releasing a drag also clicks the link under the pointer; that click must not open the page.
+  const dragging = useRef(false);
+  const settleDrag = () => setTimeout(() => (dragging.current = false));
+  if (accounts.length === 0) return null;
+  const rank = (id: string) => {
+    const index = order.indexOf(id);
+    return index === -1 ? order.length : index;
+  };
+  const sorted = accounts.toSorted(
+    (left, right) => rank(left.provider.instanceId) - rank(right.provider.instanceId),
+  );
+  const ids = sorted.map((account) => account.provider.instanceId as string);
+  const handleDragEnd = (event: DragEndEvent) => {
+    settleDrag();
+    if (event.over === null || event.active.id === event.over.id) return;
+    const from = ids.indexOf(String(event.active.id));
+    const to = ids.indexOf(String(event.over.id));
+    if (from !== -1 && to !== -1)
+      void updateClientSettings({ titlebarUsageOrder: arrayMove(ids, from, to) });
+  };
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      modifiers={[restrictToHorizontalAxis, restrictToParentElement]}
+      onDragStart={() => (dragging.current = true)}
+      onDragEnd={handleDragEnd}
+      onDragCancel={settleDrag}
+    >
+      <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
+        <div
+          onClickCapture={(event) => {
+            if (dragging.current) event.preventDefault();
+          }}
+          className="mr-1 flex shrink-0 items-center gap-0.5 border-r border-border pr-1.5"
+          data-titlebar-usage-limits
+        >
+          {sorted.map((account) => (
+            <TitlebarUsageItem
+              key={account.provider.instanceId}
+              account={account}
+              sharesLogo={accounts.some(
+                (other) =>
+                  other.provider !== account.provider &&
+                  other.provider.driver === account.provider.driver,
+              )}
+            />
+          ))}
+        </div>
+      </SortableContext>
+    </DndContext>
+  );
+}
+
+function TitlebarUsageItem({
+  account: { provider, resolved, windows },
+  sharesLogo,
+}: {
+  readonly account: ReturnType<typeof useAllAccountLimits>["accounts"][number];
+  readonly sharesLogo: boolean;
+}) {
   const gt = useGT();
   const m = useMessages();
-  const { accounts } = useAllAccountLimits(providers, sources);
-  if (accounts.length === 0) return null;
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: provider.instanceId,
+  });
+  const name = provider.displayName ?? provider.driver;
+  // The 5-hour session window when the account has one; weekly room shows in the tooltip.
+  const sessions = windows.filter((window) => window.kind === "session");
+  const shown = sessions.length > 0 ? sessions : windows;
+  const left = shown.length > 0 ? Math.min(...shown.map((window) => window.left)) : null;
+  const tone = left === null ? null : limitTone(left);
+  const notice = resolved.kind === "instance" ? limitsNotice(resolved.limits, m) : null;
   return (
-    <div
-      className="mr-1 flex shrink-0 items-center gap-0.5 border-r border-border pr-1.5"
-      data-titlebar-usage-limits
-    >
-      {accounts.map(({ provider, resolved, windows }) => {
-        const name = provider.displayName ?? provider.driver;
-        // The 5-hour session window when the account has one; weekly room shows in the tooltip.
-        const sessions = windows.filter((window) => window.kind === "session");
-        const shown = sessions.length > 0 ? sessions : windows;
-        const left = shown.length > 0 ? Math.min(...shown.map((window) => window.left)) : null;
-        const tone = left === null ? null : limitTone(left);
-        const notice = resolved.kind === "instance" ? limitsNotice(resolved.limits, m) : null;
-        return (
-          <Tooltip key={provider.instanceId}>
-            <TooltipTrigger
-              render={
-                <Link
-                  to="/usage"
-                  aria-label={
-                    left === null
-                      ? gt`${{ name }}: limits unavailable`
-                      : gt`${{ name }}: ${{ left }}% left`
-                  }
-                  className="flex h-7 items-center gap-2 rounded-md px-2 text-xs font-medium tabular-nums hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none"
-                />
-              }
-            >
-              <ProviderInstanceIcon
-                driverKind={provider.driver}
-                displayName={name}
-                accentColor={provider.accentColor}
-                size="compact"
-                // Initials tell apart accounts that share one logo, such as two Codex logins.
-                showBadge={accounts.some(
-                  (other) =>
-                    other.provider !== provider && other.provider.driver === provider.driver,
-                )}
-                indicatorBackground="var(--background)"
-              />
-              <span
-                className={cn(
-                  tone === "error"
-                    ? "text-error-foreground"
-                    : tone === "warning"
-                      ? "text-warning-foreground"
-                      : "text-muted-foreground",
-                )}
-              >
-                {left === null ? "–" : `${left}%`}
-              </span>
-            </TooltipTrigger>
-            <TooltipPopup side="bottom">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-foreground">{name}</span>
-                {notice && windows.length === 0 ? (
-                  <span className="text-muted-foreground">{notice}</span>
-                ) : null}
-                {windows.map((window) => (
-                  <span key={window.label} className="text-muted-foreground">
-                    {gt`${{ label: window.label }}: ${{ left: window.left }}% left`}
-                  </span>
-                ))}
-              </div>
-            </TooltipPopup>
-          </Tooltip>
-        );
-      })}
-    </div>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Link
+            ref={setNodeRef}
+            {...listeners}
+            style={{ transform: CSS.Translate.toString(transform), transition }}
+            to="/usage"
+            aria-label={
+              left === null
+                ? gt`${{ name }}: limits unavailable`
+                : gt`${{ name }}: ${{ left }}% left`
+            }
+            className={cn(
+              "flex h-7 touch-none items-center gap-2 rounded-md px-2 text-xs font-medium tabular-nums hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none",
+              isDragging && "relative z-10 bg-accent",
+            )}
+          />
+        }
+      >
+        <ProviderInstanceIcon
+          driverKind={provider.driver}
+          displayName={name}
+          accentColor={provider.accentColor}
+          size="compact"
+          // Initials tell apart accounts that share one logo, such as two Codex logins.
+          showBadge={sharesLogo}
+          indicatorBackground="var(--background)"
+        />
+        <span
+          className={cn(
+            tone === "error"
+              ? "text-error-foreground"
+              : tone === "warning"
+                ? "text-warning-foreground"
+                : "text-muted-foreground",
+          )}
+        >
+          {left === null ? "–" : `${left}%`}
+        </span>
+      </TooltipTrigger>
+      <TooltipPopup side="bottom">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-foreground">{name}</span>
+          {notice && windows.length === 0 ? (
+            <span className="text-muted-foreground">{notice}</span>
+          ) : null}
+          {windows.map((window) => (
+            <span key={window.label} className="text-muted-foreground">
+              {gt`${{ label: window.label }}: ${{ left: window.left }}% left`}
+            </span>
+          ))}
+        </div>
+      </TooltipPopup>
+    </Tooltip>
   );
 }
 

@@ -618,10 +618,12 @@ const copyAntigravityUserConfigFiles = Effect.fn("copyAntigravityUserConfigFiles
   },
 );
 
-// The 1.5 CLI keeps Google sign-ins in one macOS Keychain entry shared by every profile. Each
-// instance keeps its own copy in its token file and restores it before agy runs, so instances can
-// use different accounts as long as they do not run at the same time.
-const KEYCHAIN_ENTRY = ["-s", "gemini", "-a", "antigravity-unified"] as const;
+// The 1.5 CLI keeps Google sign-ins in macOS Keychain entries shared by every profile: `--login`
+// writes "antigravity", the interactive CLI "antigravity-unified". Each instance keeps its own copy
+// in its token file and restores it before agy runs, so instances can use different accounts as
+// long as they do not run at the same time.
+const KEYCHAIN_ACCOUNTS = ["antigravity", "antigravity-unified"] as const;
+const keychainEntry = (account: string) => ["-s", "gemini", "-a", account];
 const KEYCHAIN_PREFIX = "go-keyring-base64:";
 
 const antigravityProfileTokenPath = (path: Path.Path, profileDirectory: string) =>
@@ -654,7 +656,10 @@ export const saveAntigravityKeychainSignIn = Effect.fn("saveAntigravityKeychainS
   function* (profileDirectory: string) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const stored = yield* runSecurity(["find-generic-password", ...KEYCHAIN_ENTRY, "-w"]);
+    let stored: string | undefined;
+    for (const account of KEYCHAIN_ACCOUNTS) {
+      stored ??= yield* runSecurity(["find-generic-password", ...keychainEntry(account), "-w"]);
+    }
     if (!stored) return;
     const token = stored.startsWith(KEYCHAIN_PREFIX)
       ? Base64.decodeString(stored.slice(KEYCHAIN_PREFIX.length))
@@ -677,11 +682,19 @@ const restoreAntigravityKeychainSignIn = Effect.fn("restoreAntigravityKeychainSi
       .readFileString(antigravityProfileTokenPath(path, profileDirectory))
       .pipe(Effect.orElseSucceed(() => undefined));
     if (!token) return;
-    // Interactive mode reads the secret from stdin, so it never appears in the process list.
-    yield* runSecurity(
-      ["-i"],
-      `add-generic-password -U ${KEYCHAIN_ENTRY.join(" ")} -w ${KEYCHAIN_PREFIX}${Base64.encode(token)}\n`,
-    );
+    const secret = `${KEYCHAIN_PREFIX}${Base64.encode(token)}`;
+    for (const account of KEYCHAIN_ACCOUNTS) {
+      // Only replace the interactive CLI's entry when it exists, so agy reads one account either way.
+      const exists =
+        account === "antigravity" ||
+        (yield* runSecurity(["find-generic-password", ...keychainEntry(account)])) !== undefined;
+      if (!exists) continue;
+      // Interactive mode reads the secret from stdin, so it never appears in the process list.
+      yield* runSecurity(
+        ["-i"],
+        `add-generic-password -U ${keychainEntry(account).join(" ")} -w ${secret}\n`,
+      );
+    }
   },
   Effect.catch((cause) =>
     Effect.logWarning("Could not restore the Antigravity sign-in.", { cause }),
