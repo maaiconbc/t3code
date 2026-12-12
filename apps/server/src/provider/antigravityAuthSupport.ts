@@ -6,6 +6,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveNodeExecutable, nodeRuntimeUnavailableMessage } from "@t3tools/shared/nodeRuntime";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
+import * as Base64 from "effect/encoding/Base64";
 import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -446,6 +447,86 @@ const copyAntigravityUserConfigFiles = Effect.fn("copyAntigravityUserConfigFiles
   },
 );
 
+// The 1.5 CLI keeps Google sign-ins in one macOS Keychain entry shared by every profile. Each
+// instance keeps its own copy in its token file and restores it before agy runs, so instances can
+// use different accounts as long as they do not run at the same time.
+const KEYCHAIN_ENTRY = ["-s", "gemini", "-a", "antigravity-unified"] as const;
+const KEYCHAIN_PREFIX = "go-keyring-base64:";
+
+const antigravityProfileTokenPath = (path: Path.Path, profileDirectory: string) =>
+  path.join(profileDirectory, "antigravity-acp", "antigravity-oauth-token");
+
+const runSecurity = Effect.fn("runSecurity")(function* (
+  args: ReadonlyArray<string>,
+  stdin?: string,
+) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const child = yield* spawner.spawn(
+    ChildProcess.make("/usr/bin/security", args, {
+      shell: false,
+      stdin: stdin === undefined ? "ignore" : Stream.make(new TextEncoder().encode(stdin)),
+    }),
+  );
+  const [stdout, , exitCode] = yield* Effect.all(
+    [
+      collectUint8StreamText({ stream: child.stdout, maxBytes: 64 * 1024 }),
+      Stream.runDrain(child.stderr),
+      child.exitCode,
+    ],
+    { concurrency: "unbounded" },
+  );
+  return Number(exitCode) === 0 ? stdout.text.trim() : undefined;
+}, Effect.scoped);
+
+/** Copies the Keychain sign-in into this instance's profile after it signs in. */
+export const saveAntigravityKeychainSignIn = Effect.fn("saveAntigravityKeychainSignIn")(
+  function* (profileDirectory: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const stored = yield* runSecurity(["find-generic-password", ...KEYCHAIN_ENTRY, "-w"]);
+    if (!stored) return;
+    const token = stored.startsWith(KEYCHAIN_PREFIX)
+      ? Base64.decodeString(stored.slice(KEYCHAIN_PREFIX.length))
+      : undefined;
+    if (token === undefined || token._tag === "Failure") return;
+    const tokenPath = antigravityProfileTokenPath(path, profileDirectory);
+    yield* fs.makeDirectory(path.dirname(tokenPath), { recursive: true, mode: 0o700 });
+    yield* fs.writeFileString(tokenPath, token.success, { mode: 0o600 });
+    yield* fs.chmod(tokenPath, 0o600);
+  },
+  Effect.catch((cause) => Effect.logWarning("Could not save the Antigravity sign-in.", { cause })),
+);
+
+/** Puts this instance's saved sign-in back in the shared Keychain entry before agy starts. */
+const restoreAntigravityKeychainSignIn = Effect.fn("restoreAntigravityKeychainSignIn")(
+  function* (profileDirectory: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const token = yield* fs
+      .readFileString(antigravityProfileTokenPath(path, profileDirectory))
+      .pipe(Effect.orElseSucceed(() => undefined));
+    if (!token) return;
+    // Interactive mode reads the secret from stdin, so it never appears in the process list.
+    yield* runSecurity(
+      ["-i"],
+      `add-generic-password -U ${KEYCHAIN_ENTRY.join(" ")} -w ${KEYCHAIN_PREFIX}${Base64.encode(token)}\n`,
+    );
+  },
+  Effect.catch((cause) =>
+    Effect.logWarning("Could not restore the Antigravity sign-in.", { cause }),
+  ),
+);
+
+/** Removes this instance's saved sign-in so a later start cannot restore it. */
+export const forgetAntigravityKeychainSignIn = Effect.fn("forgetAntigravityKeychainSignIn")(
+  function* (profileDirectory: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fs.remove(antigravityProfileTokenPath(path, profileDirectory), { force: true });
+  },
+  (effect) => Effect.ignore(effect),
+);
+
 export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(function* (input: {
   readonly profileDirectory: string;
   readonly baseEnv?: NodeJS.ProcessEnv;
@@ -572,6 +653,9 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   yield* linkAntigravityUserConfig({ profileDirectory: geminiHome, userHome, platform });
   if (platform === "win32") {
     yield* copyAntigravityUserConfigFiles({ profileDirectory: geminiHome, userHome });
+  }
+  if (platform === "darwin" && antigravityAuthUsesBrowser(auth.authMethod)) {
+    yield* restoreAntigravityKeychainSignIn(geminiHome);
   }
   return profile;
 });

@@ -60,8 +60,10 @@ import {
   antigravityAuthLabel,
   antigravityAuthUsesBrowser,
   buildAntigravityAcpSpawnInput,
+  forgetAntigravityKeychainSignIn,
   isAntigravitySignInRequiredError,
   prepareAntigravityProfile,
+  saveAntigravityKeychainSignIn,
   resolveAntigravityInstanceDirectories,
   type AntigravityAuthConfig,
 } from "../antigravityAuthSupport.ts";
@@ -843,6 +845,23 @@ export const AntigravityDriver: ProviderDriver<
       };
     });
 
+    const usesKeychainSignIn =
+      hostPlatform === "darwin" && antigravityAuthUsesBrowser(auth.authMethod);
+    const keychainSignIn = (
+      update: Effect.Effect<
+        void,
+        never,
+        FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+      >,
+    ) =>
+      usesKeychainSignIn
+        ? update.pipe(
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+            Effect.provideService(Path.Path, path),
+            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          )
+        : Effect.void;
+
     // The agy CLI ignores T3's browser helper during ACP `authenticate`, so Google sign-in runs its
     // remote-friendly `--login`, which stores the sign-in where the ACP process reads it.
     const codeLogin = Effect.fn("AntigravityDriver.codeLogin")(function* (input: {
@@ -917,6 +936,8 @@ export const AntigravityDriver: ProviderDriver<
               "Antigravity could not finish Google sign-in. Start sign-in again.",
             );
           }
+          // Before the next start restores this instance's previous sign-in over the new one.
+          yield* keychainSignIn(saveAntigravityKeychainSignIn(profileDirectory));
         }),
       };
     });
@@ -961,10 +982,13 @@ export const AntigravityDriver: ProviderDriver<
       makeRuntime: makeDisposableRuntime,
       // A new sign-in may be another account; drop any in-flight quota read first.
       onAuthenticated: (started, runtime) =>
-        Effect.suspend(() => provider.onSignedIn).pipe(
+        keychainSignIn(saveAntigravityKeychainSignIn(profileDirectory)).pipe(
+          Effect.andThen(Effect.suspend(() => provider.onSignedIn)),
           Effect.andThen(publishCatalog(started, runtime)),
         ),
-      onSignedOut: Effect.suspend(() => provider.onSignedOut),
+      onSignedOut: keychainSignIn(forgetAntigravityKeychainSignIn(profileDirectory)).pipe(
+        Effect.andThen(Effect.suspend(() => provider.onSignedOut)),
+      ),
       usesBrowser: antigravityAuthUsesBrowser(auth.authMethod),
       codeLogin,
     });
