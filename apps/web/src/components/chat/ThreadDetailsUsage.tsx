@@ -435,7 +435,7 @@ function TitlebarUsageItem({
   const sessions = windows.filter((window) => window.kind === "session");
   const shown = sessions.length > 0 ? sessions : windows;
   const left = shown.length > 0 ? Math.min(...shown.map((window) => window.left)) : null;
-  const tone = left === null ? null : limitTone(left);
+  const tone = left === null ? null : limitTone(left, false);
   const notice = resolved.kind === "instance" ? limitsNotice(resolved.limits, m) : null;
   return (
     <Tooltip>
@@ -504,6 +504,9 @@ export function ThreadDetailsAllUsage({
   readonly environmentId: EnvironmentId;
 }) {
   const gt = useGT();
+  const m = useMessages();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const anchor = useRef<HTMLDivElement>(null);
   const { accounts, now } = useAllAccountLimits(providers, sources);
   if (accounts.length === 0) return null;
 
@@ -514,50 +517,46 @@ export function ThreadDetailsAllUsage({
       showHeading={false}
       data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
-        {accounts.map(({ provider, resolved }) => (
-          <div key={provider.instanceId} className="col-span-3 grid grid-cols-subgrid">
-            <span className="col-span-3 truncate px-2.5 pt-1 font-medium text-foreground/80">
-              {provider.displayName ?? provider.driver}
-            </span>
-            {resolved.kind === "pool" ? (
-              resolved.windows.map((window) => (
-                <PoolRow key={window.id} window={window} now={now} />
-              ))
-            ) : (
-              <InstanceRows limits={resolved.limits} now={now} />
-            )}
-          </div>
-        ))}
+      <div ref={anchor} className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+        {accounts.map(({ provider, resolved }) => {
+          const notice = resolved.kind === "instance" ? limitsNotice(resolved.limits, m) : null;
+          const windows =
+            resolved.kind === "pool" ? resolved.windows : notice ? [] : resolved.limits.windows;
+          return (
+            <div key={provider.instanceId} className="col-span-3 grid grid-cols-subgrid">
+              <span className="col-span-3 truncate px-2.5 pt-1 font-medium text-foreground/80">
+                {provider.displayName ?? provider.driver}
+              </span>
+              {notice ? (
+                <UsageRow
+                  label={gt({ context: "usage limits row label" })`Limits`}
+                  fill={null}
+                  tone={null}
+                  value={gt`Unavailable`}
+                  description={[notice]}
+                  tooltip={<span className="text-foreground">{notice}</span>}
+                  opensUsage
+                />
+              ) : (
+                <div className="col-span-3 mx-1 flex flex-wrap gap-x-3 gap-y-1 pt-0.5">
+                  {windows.map((window) => (
+                    <LimitRow
+                      key={`${window.kind}:${window.id}`}
+                      anchor={anchor}
+                      reading={limitReading(window, now, showUsed)}
+                      now={now}
+                      accountLabel={undefined}
+                      showUsed={showUsed}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </ThreadDetailsSection>
   );
-}
-
-function InstanceRows({
-  limits,
-  now,
-}: {
-  readonly limits: ServerProviderUsageLimits;
-  readonly now: number;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const notice = limitsNotice(limits, m);
-  if (notice) {
-    return (
-      <UsageRow
-        label={gt({ context: "usage limits row label" })`Limits`}
-        fill={null}
-        tone={null}
-        value={gt`Unavailable`}
-        description={[notice]}
-        tooltip={<span className="text-foreground">{notice}</span>}
-        opensUsage
-      />
-    );
-  }
-  return limits.windows.map((window) => <LimitRow key={window.id} window={window} now={now} />);
 }
 
 /** Limits that need T3 to read the agent's sign-in, which the user has not allowed yet. */
