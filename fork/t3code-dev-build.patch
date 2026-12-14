@@ -38,20 +38,20 @@ index 0124aa72e0..27511101aa 100644
      const legacyPath = path.join(input.appDataDirectory, names.legacy);
      const inspect = (resourcePath: string) =>
 diff --git a/apps/desktop/src/updates/DesktopUpdates.ts b/apps/desktop/src/updates/DesktopUpdates.ts
-index 5482c2bbac..c4170f1312 100644
+index 54a7b877c9..4cae2710fe 100644
 --- a/apps/desktop/src/updates/DesktopUpdates.ts
 +++ b/apps/desktop/src/updates/DesktopUpdates.ts
-@@ -499,7 +499,7 @@ export const make = Effect.gen(function* () {
-         platform: environment.platform,
+@@ -521,7 +521,7 @@ export const make = Effect.gen(function* () {
          appImage: Option.getOrUndefined(config.appImagePath),
          isDebPackage,
+         manualInstall,
 -        disabledByEnv: config.disableAutoUpdate,
 +        disabledByEnv: true,
-         hasUpdateFeedConfig: hasFeedConfig,
+         hasUpdateFeedConfig:
+           Option.isSome(appUpdateYmlConfig) || mockUpdates || policy.feedUrl !== undefined,
        }),
-     );
 diff --git a/scripts/build-desktop-artifact.ts b/scripts/build-desktop-artifact.ts
-index a8ddf5bf4e..0806b2dc86 100644
+index 4c370d26c5..9dd200a7b5 100644
 --- a/scripts/build-desktop-artifact.ts
 +++ b/scripts/build-desktop-artifact.ts
 @@ -63,7 +63,7 @@ import { Command, Flag } from "effect/cli";
@@ -63,17 +63,24 @@ index a8ddf5bf4e..0806b2dc86 100644
  const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
  
  const BuildPlatform = Schema.Literals(["mac", "linux", "win"]);
-@@ -2780,3 +2780,3 @@
+@@ -2854,14 +2854,14 @@ export function resolveDesktopWebAssetBrand(version: string): WebAssetBrand {
+ export function resolveDesktopBuildIconAssets(version: string): DesktopBuildIconAssets {
+   if (resolveDesktopUpdateChannel(version) === "nightly") {
      return {
 -      macIconPng: BRAND_ASSET_PATHS.nightlyMacIconPng,
 +      macIconPng: "fork/assets/titanio-macos-1024.png",
        linuxIconPng: BRAND_ASSET_PATHS.nightlyLinuxIconPng,
-@@ -2787,3 +2787,3 @@
+       windowsIconIco: BRAND_ASSET_PATHS.nightlyWindowsIconIco,
+     };
+   }
+ 
    return {
 -    macIconPng: BRAND_ASSET_PATHS.productionMacIconPng,
 +    macIconPng: "fork/assets/titanio-macos-1024.png",
      linuxIconPng: BRAND_ASSET_PATHS.productionLinuxIconPng,
-@@ -2803,9 +2803,7 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
+     windowsIconIco: BRAND_ASSET_PATHS.productionWindowsIconIco,
+   };
+@@ -2883,9 +2883,7 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
  }
  
  export function resolveDesktopProductName(version: string): string {
