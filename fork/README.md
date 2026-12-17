@@ -44,6 +44,18 @@ O script:
 
 Depois de cada atualização, o macOS pede **uma vez** a senha para a chave "t3code Safe Storage". Clique em **Permitir Sempre**. Isso acontece porque o app não tem assinatura de desenvolvedor da Apple, e o macOS identifica a versão pela "impressão digital" do arquivo, que muda a cada build. O certificado local "T3 Code Dev Local" não evita esse pedido; só uma conta paga de desenvolvedor da Apple evitaria.
 
+## Usar em outros computadores
+
+Este Mac é o servidor. O PC com Windows e o Mac mini não instalam nada: abrem o T3 Code Dev deste Mac no navegador e recebem a interface do fork, já atualizada.
+
+1. Neste Mac, no T3 Code Dev, abra **Settings → Sharing & access** e ligue **Network access** (o app reinicia).
+2. Para acessar de outra rede, instale o Tailscale nos dois computadores, com a mesma conta, e ligue também **Tailscale HTTPS**.
+3. Em **Sharing & access**, crie um link de pareamento. Cada link serve uma vez: gere um para cada computador.
+4. No outro computador, abra o link no navegador. Não use `app.t3.codes` nem o T3 Code oficial, porque eles mostram a interface oficial, sem as mudanças do fork.
+5. Ligue os itens do fork nesse navegador (botão direito no cartão de detalhes da conversa, ou Configurações). Essas opções e a ordem dos ícones ficam guardadas em cada navegador, então começam desligadas. Os limites na barra de título somem se a janela for estreita.
+
+Depois de cada atualização deste Mac, recarregue a aba nos outros computadores. O T3 Code Dev precisa ficar aberto aqui e o Mac não pode dormir. Os agentes rodam neste Mac, nos arquivos dele.
+
 ## Requisitos da máquina
 
 - `vp` (Vite+) em `~/.local/share/vite-plus/bin`, e Rust (`rustup`) em `~/.cargo/bin`. O script coloca os dois no PATH.
