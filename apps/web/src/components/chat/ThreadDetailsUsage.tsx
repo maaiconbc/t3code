@@ -353,7 +353,10 @@ function useAllAccountLimits(
 export function TitlebarUsageLimits({
   providers,
   sources,
-}: Pick<ThreadDetailsUsageInput, "providers" | "sources">) {
+}: {
+  readonly providers: readonly ServerProvider[];
+  readonly sources: UsageLimitSourceSnapshots;
+}) {
   const { accounts } = useAllAccountLimits(providers, sources);
   const order = useClientSettings((settings) => settings.titlebarUsageOrder);
   const sensors = useSensors(
@@ -498,11 +501,17 @@ function TitlebarUsageItem({
 
 /** Every enabled provider's limit windows at once, so each account's room stays in view. */
 export function ThreadDetailsAllUsage({
-  providers,
+  environmentId,
   sources,
-}: Pick<ThreadDetailsUsageInput, "providers" | "sources"> & {
+  cwd,
+}: Pick<ThreadDetailsUsageInput, "sources"> & {
   readonly environmentId: EnvironmentId;
+  readonly cwd: string | null;
 }) {
+  const providers = resolveProvidersForCwd(
+    useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_SERVER_PROVIDERS,
+    cwd,
+  );
   const gt = useGT();
   const m = useMessages();
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
