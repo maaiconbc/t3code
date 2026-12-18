@@ -352,9 +352,9 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           allUsage: visible.allUsage ? (
             <ThreadDetailsAllUsage
-              providers={props.usage.providers}
               sources={props.usage.sources}
               environmentId={props.environmentId}
+              cwd={props.gitCwd}
             />
           ) : null,
           context:
