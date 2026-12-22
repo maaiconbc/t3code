@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { mSource, type M } from "gt-i18n";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -84,6 +84,58 @@ it("swaps Snooze into full swipe without promoting the second button when snooze
 });
 
 describe("buildThreadListItems", () => {
+  it("folds Settled into project folders, paging only the open one", () => {
+    const environmentId = active!.environmentId;
+    const settled = (id: string, project: string) => ({
+      ...settledOther!,
+      id: ThreadId.make(id),
+      projectId: ProjectId.make(project),
+      settledOverride: "settled" as const,
+      settledAt: NOW,
+    });
+    const threads = [settled("a-1", "a"), settled("a-2", "a"), settled("b-1", "b")];
+    const rows = (openSettledKey: string | null, selected: string | null = null) => {
+      const layout = buildThreadListItems({
+        threads,
+        environmentId: null,
+        searchQuery: "",
+        now: NOW,
+        settledLimit: 1,
+        selectedThreadKey: selected && `${environmentId}:${selected}`,
+        unloadedSettledCount: 9,
+        unloadedSettledCounts: new Map([
+          [`${environmentId}:b`, 5],
+          [`${environmentId}:c`, 4],
+        ]),
+        projectFolders: {
+          groups: ["a", "b", "c", "empty"].map((key) => ({
+            key,
+            memberProjectRefs: [{ environmentId, projectId: ProjectId.make(key) }],
+          })),
+          collapsedKeys: new Set(),
+          showAllKeys: new Set(),
+          openSettledKey,
+        },
+      });
+      return buildThreadListRowItems({ ...layout, pendingTasks: [] }).map((row) =>
+        row.type === "list-thread"
+          ? row.item.thread.id
+          : row.type === "list-project-folder"
+            ? `${row.folderKey} ${row.hiddenCount}`
+            : row.type === "list-settled-folder-more"
+              ? `more ${row.hiddenCount}`
+              : row.type === "list-settled-shelf"
+                ? `settled ${row.count}`
+                : row.type,
+      );
+    };
+
+    expect(rows(null)).toEqual(["settled 12", "a 2", "b 6", "c 4"]);
+    expect(rows("b")).toEqual(["settled 12", "a 2", "b 6", "b-1", "more 5", "c 4"]);
+    // The open thread stays under its folder while another one is open.
+    expect(rows("a", "b-1")).toEqual(["settled 12", "a 2", "a-1", "more 1", "b 6", "b-1", "c 4"]);
+  });
+
   it("starts each shelf where its rows begin and keeps the open thread under a collapsed one", () => {
     const threads = [
       { ...settledOther!, settledOverride: "settled" as const },

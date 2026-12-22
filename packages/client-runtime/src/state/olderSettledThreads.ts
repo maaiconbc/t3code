@@ -208,6 +208,31 @@ export function unloadedOlderSettledCount(input: {
   return Math.max(0, unloaded);
 }
 
+/** `unloadedOlderSettledCount` per project, keyed `environmentId:projectId`. */
+export function unloadedOlderSettledCountsByProject(input: {
+  readonly environments: ReadonlyMap<EnvironmentId, Pick<OlderSettledShelfEnvironment, "older">>;
+  readonly threads: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly source: OlderSettledRow;
+  }>;
+}): ReadonlyMap<string, number> {
+  const unloaded = new Map<string, number>();
+  for (const [environmentId, { older }] of input.environments) {
+    for (const [projectId, count] of older?.counts ?? []) {
+      unloaded.set(`${environmentId}:${projectId}`, count);
+    }
+  }
+  for (const { environmentId, source } of input.threads) {
+    const key = `${environmentId}:${source.projectId}`;
+    const count = unloaded.get(key);
+    const older = input.environments.get(environmentId)?.older;
+    if (count && older && isOlderSettledThreadShell(source, older.beforeMs)) {
+      unloaded.set(key, count - 1);
+    }
+  }
+  return unloaded;
+}
+
 /**
  * The pages each environment should read: while the shelf lists fewer than `visibleCount` rows,
  * one more for each environment whose frontier is the shelf's, once its pages have loaded. A
