@@ -40,6 +40,7 @@ import {
   resolveThreadListSection,
   searchThreadList,
   type ThreadListMessageMatches,
+  type SettledProjectFolder,
   type ThreadListSection,
 } from "./threadList.ts";
 import {
@@ -488,6 +489,8 @@ export interface ThreadListProjectFolders {
   }>;
   readonly collapsedKeys: ReadonlySet<string>;
   readonly showAllKeys: ReadonlySet<string>;
+  /** The folder open inside the Settled shelf. */
+  readonly openSettledKey?: string | null;
 }
 
 export interface ThreadListProjectFolder {
@@ -806,6 +809,8 @@ export interface ThreadListItem {
 export interface ThreadListLayout {
   readonly items: ThreadListItem[];
   readonly projectFolders?: ReadonlyArray<ThreadListProjectFolder> | null;
+  /** The Settled shelf's folders, or null when it lists its threads without them. */
+  readonly settledFolders?: ReadonlyArray<SettledProjectFolder<EnvironmentThreadShell>> | null;
   readonly hiddenSettledCount: number;
   /** The settled rows the shelf may list, before its visible limit. */
   readonly listedSettledThreads: ReadonlyArray<EnvironmentThreadShell>;
@@ -887,6 +892,16 @@ export interface ThreadListProjectFolderListItem {
   readonly hiddenCount: number;
   readonly dot: ProjectFolderDot | null;
   readonly disabled: boolean;
+  /** Set for a folder inside the Settled shelf. */
+  readonly settled?: true;
+}
+
+/** Shows the next page of the folder open inside the Settled shelf. */
+export interface ThreadListSettledFolderMoreListItem {
+  readonly type: "list-settled-folder-more";
+  readonly key: "list-settled-folder-more";
+  readonly hiddenCount: number;
+  readonly state: "loading" | "failed" | undefined;
 }
 
 export interface ThreadListProjectFolderMoreListItem {
@@ -904,7 +919,8 @@ export type ThreadListRowItem<P extends ThreadListPendingTask = ThreadListPendin
   | ThreadListProjectFolderMoreListItem
   | ThreadListWorkingShelfListItem
   | ThreadListSnoozedShelfListItem
-  | ThreadListSettledShelfListItem;
+  | ThreadListSettledShelfListItem
+  | ThreadListSettledFolderMoreListItem;
 
 function spliceProjectFolderListItems<Item>(
   threadItems: ReadonlyArray<Item>,
@@ -946,6 +962,7 @@ function projectFolderListItemsAreEqual(
     return (
       prev.type === "list-project-folder" &&
       prev.folderKey === item.folderKey &&
+      prev.settled === item.settled &&
       prev.collapsed === item.collapsed &&
       prev.hiddenCount === item.hiddenCount &&
       prev.dot === item.dot &&
@@ -1043,6 +1060,12 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
         previous.expanded === item.expanded &&
         previous.disabled === item.disabled
       );
+    case "list-settled-folder-more":
+      return (
+        previous.type === "list-settled-folder-more" &&
+        previous.hiddenCount === item.hiddenCount &&
+        previous.state === item.state
+      );
     case "list-settled-shelf":
       return (
         previous.type === "list-settled-shelf" &&
@@ -1118,6 +1141,10 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   readonly settledCount?: number;
   readonly settledShelfExpanded?: boolean;
   readonly settledShelfHeaderIndex?: number | null;
+  readonly settledFolders?: ThreadListLayout["settledFolders"];
+  readonly hiddenSettledCount?: number;
+  /** Older settled threads are loading, or their last read failed. */
+  readonly olderSettledState?: "loading" | "failed" | undefined;
   readonly snoozeLabelNow?: string;
   /** Rows report `reorderSupported` only when the app passes these. */
   readonly pinReorderEnvironmentIds?: ReadonlySet<EnvironmentId>;
@@ -1239,7 +1266,36 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
       expanded: input.settledShelfExpanded !== false,
       disabled: shelfDisabled,
     });
-    result.push(...section(settledShelfHeaderIndex, threadItems.length, ["settled"]));
+    if (input.settledFolders) {
+      let start = settledShelfHeaderIndex;
+      for (const folder of input.settledFolders) {
+        const end = start + folder.threads.length;
+        result.push(
+          {
+            type: "list-project-folder",
+            key: `list-settled-folder:${folder.key}`,
+            folderKey: folder.key,
+            collapsed: !folder.open,
+            hiddenCount: folder.count,
+            dot: null,
+            disabled: shelfDisabled,
+            settled: true,
+          },
+          ...threadItems.slice(start, end),
+        );
+        start = end;
+        if (folder.open && input.hiddenSettledCount) {
+          result.push({
+            type: "list-settled-folder-more",
+            key: "list-settled-folder-more",
+            hiddenCount: input.hiddenSettledCount,
+            state: input.olderSettledState,
+          });
+        }
+      }
+    } else {
+      result.push(...section(settledShelfHeaderIndex, threadItems.length, ["settled"]));
+    }
   }
   return result.map((entry, index) => {
     if (entry.type !== "list-thread" && entry.type !== "list-pending") return entry;
@@ -1289,6 +1345,8 @@ export function buildThreadListItems(input: {
   readonly isListedSettled?: (thread: EnvironmentThreadShell) => boolean;
   /** Settled threads in scope that are not local (older settled threads not loaded). */
   readonly unloadedSettledCount?: number;
+  /** `unloadedSettledCount` per project, keyed `environmentId:projectId`, for project folders. */
+  readonly unloadedSettledCounts?: ReadonlyMap<string, number>;
   /** Groups toggled away from how their section starts (see threadGroupCollapseKey). */
   readonly toggledGroupKeys?: ReadonlySet<string>;
 }): ThreadListLayout {
@@ -1404,6 +1462,11 @@ export function buildThreadListItems(input: {
     settledLimit: input.settledLimit ?? Number.POSITIVE_INFINITY,
     isListedSettled: input.isListedSettled,
     unloadedSettledCount: input.unloadedSettledCount,
+    unloadedSettledCounts: input.unloadedSettledCounts,
+    settledFolders: projectFolders && {
+      groups: projectFolders.groups,
+      openKey: projectFolders.openSettledKey ?? null,
+    },
   });
 
   const items: ThreadListItem[] = [];
@@ -1476,7 +1539,9 @@ export function buildThreadListItems(input: {
     "settled",
     shelves.renderedSettledThreads,
     { variant: "slim", snoozed: false, pinned: false },
-    input.settledShelfExpanded !== false ? partition.settledThreads : null,
+    input.settledShelfExpanded !== false && shelves.settledFolders === null
+      ? partition.settledThreads
+      : null,
   );
   const last = items.at(-1);
   if (last) {
@@ -1485,6 +1550,7 @@ export function buildThreadListItems(input: {
   return {
     items,
     projectFolders: folders,
+    settledFolders: shelves.settledFolders,
     hiddenSettledCount: shelves.hiddenSettledCount,
     listedSettledThreads: shelves.listedSettledThreads,
     workingCount: shelves.workingCount,

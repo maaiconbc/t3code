@@ -42,6 +42,11 @@ export function sidebarFolderRowId(projectKey: string) {
   return `folder:${projectKey}`;
 }
 
+/** `sidebarFolderRowId` for the project's folder inside Settled. */
+export function settledFolderRowId(projectKey: string) {
+  return `settled-folder:${projectKey}`;
+}
+
 /**
  * A project folder in the boring sidebar. It reads like a shelf header: a trailing
  * count and chevron, with the count only while closed and a status dot whenever hidden
@@ -51,11 +56,13 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   group: SidebarProjectSnapshot;
   collapsed: boolean;
   hiddenThreads: readonly EnvironmentThreadShell[];
-  onDragProject: ((key: string | null) => void) | undefined;
-  draggedProject: SidebarProjectSnapshot | undefined;
-  onDropProject: (group: SidebarProjectSnapshot) => void;
+  /** Set for a folder inside Settled: every settled thread in it, loaded or not. */
+  settledCount?: number;
+  onDragProject?: ((key: string | null) => void) | undefined;
+  draggedProject?: SidebarProjectSnapshot | undefined;
+  onDropProject?: (group: SidebarProjectSnapshot) => void;
   onToggle: (group: SidebarProjectSnapshot) => void;
-  onNewThread: (group: SidebarProjectSnapshot) => void;
+  onNewThread?: (group: SidebarProjectSnapshot) => void;
   onContextMenu: (
     group: SidebarProjectSnapshot,
     position: { x: number; y: number },
@@ -64,7 +71,8 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { group, collapsed, hiddenThreads } = props;
+  const { group, collapsed, hiddenThreads, onNewThread } = props;
+  const count = props.settledCount ?? hiddenThreads.length;
   const [dragOver, setDragOver] = useState(false);
   const [cutOffName, setCutOffName] = useState<string | null>(null);
   const canDrop =
@@ -73,7 +81,9 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
     props.draggedProject !== group &&
     folderSection(props.draggedProject) === folderSection(group);
   if (dragOver && !canDrop) setDragOver(false);
-  const rowId = sidebarFolderRowId(group.projectKey);
+  const rowId = (props.settledCount === undefined ? sidebarFolderRowId : settledFolderRowId)(
+    group.projectKey,
+  );
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const hasHiddenThreads = hiddenThreads.length > 0;
   const dot = hasHiddenThreads
@@ -89,7 +99,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         })),
       )
     : null;
-  const hasCount = collapsed && hiddenThreads.length > 0;
+  const hasCount = collapsed && count > 0;
   return (
     <li
       data-testid="sidebar-project-folder"
@@ -125,7 +135,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           if (!canDrop || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
           event.preventDefault();
           setDragOver(false);
-          props.onDropProject(group);
+          props.onDropProject?.(group);
         }}
         data-thread-move-over={dragOver ? "" : undefined}
         onClick={() => props.onToggle(group)}
@@ -178,14 +188,24 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         {/* Widens to the new-thread button while it shows; empty, it also gives back its flex gap. */}
         <span
           className={cn(
-            "flex min-w-0 shrink-0 justify-end group-hover/project-folder:min-w-4 group-has-[[data-sidebar-action-for]:focus]/project-folder:min-w-4 pointer-coarse:min-w-4",
+            "flex min-w-0 shrink-0 justify-end",
+            onNewThread &&
+              "group-hover/project-folder:min-w-4 group-has-[[data-sidebar-action-for]:focus]/project-folder:min-w-4 pointer-coarse:min-w-4",
+            !hasCount && !onNewThread && "-ml-2.5",
             !hasCount &&
+              onNewThread &&
               "-ml-2.5 group-hover/project-folder:ml-0 group-has-[[data-sidebar-action-for]:focus]/project-folder:ml-0 pointer-coarse:ml-0",
           )}
         >
           {hasCount ? (
-            <span className="text-xs tabular-nums text-sidebar-muted-foreground group-hover/project-folder:invisible group-has-[[data-sidebar-action-for]:focus]/project-folder:invisible pointer-coarse:invisible">
-              {hiddenThreads.length}
+            <span
+              className={cn(
+                "text-xs tabular-nums text-sidebar-muted-foreground",
+                onNewThread &&
+                  "group-hover/project-folder:invisible group-has-[[data-sidebar-action-for]:focus]/project-folder:invisible pointer-coarse:invisible",
+              )}
+            >
+              {count}
             </span>
           ) : null}
         </span>
@@ -198,28 +218,30 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         />
       </button>
       {/* Sits over the count, which hides on hover or focus, and left of the chevron. */}
-      <span className="absolute inset-y-0 right-6 flex items-center opacity-0 focus-within:opacity-100 group-hover/project-folder:opacity-100 pointer-coarse:opacity-100">
-        <SharedTooltipTrigger
-          render={
-            <Button
-              data-sidebar-action-for={rowId}
-              size="icon-xs"
-              variant="ghost-muted"
-              aria-label={gt`New thread in ${{ project: group.displayName }}`}
-              onClick={() => props.onNewThread(group)}
-            />
-          }
-          label={
-            <>
-              <T>
-                New thread in <Var>{group.displayName}</Var>
-              </T>
-            </>
-          }
-        >
-          <PlusIcon aria-hidden />
-        </SharedTooltipTrigger>
-      </span>
+      {onNewThread ? (
+        <span className="absolute inset-y-0 right-6 flex items-center opacity-0 focus-within:opacity-100 group-hover/project-folder:opacity-100 pointer-coarse:opacity-100">
+          <SharedTooltipTrigger
+            render={
+              <Button
+                data-sidebar-action-for={rowId}
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={gt`New thread in ${{ project: group.displayName }}`}
+                onClick={() => onNewThread(group)}
+              />
+            }
+            label={
+              <>
+                <T>
+                  New thread in <Var>{group.displayName}</Var>
+                </T>
+              </>
+            }
+          >
+            <PlusIcon aria-hidden />
+          </SharedTooltipTrigger>
+        </span>
+      ) : null}
     </li>
   );
 });

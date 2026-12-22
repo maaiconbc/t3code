@@ -497,6 +497,7 @@ export function HomeScreen(props: HomeScreenProps) {
     scopeByKey: folderScopeByKey,
     preferredProjectKey: preferredFolderProjectKey,
     toggleShowAll: toggleProjectFolderShowAll,
+    toggleSettledFolder,
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
     enabled: boringSidebarEnabled,
@@ -785,9 +786,25 @@ export function HomeScreen(props: HomeScreenProps) {
           ),
         onNewThreadInProject,
         onToggle: toggleProjectFolder,
+        onToggleSettled: (folderKey) => {
+          toggleSettledFolder(folderKey);
+          setSettledVisibleCount(THREAD_LIST_SETTLED_INITIAL_COUNT);
+        },
         onToggleShowAll: toggleProjectFolderShowAll,
         pane: sidebarSurface ? "sidebar" : "screen",
       });
+    }
+    if (item.type === "list-settled-folder-more") {
+      return (
+        <ThreadListShowMoreRow
+          pane={sidebarSurface ? "sidebar" : "screen"}
+          hiddenCount={item.hiddenCount}
+          {...(item.state === undefined ? {} : { state: item.state })}
+          onPress={() =>
+            showMoreOlderSettled(olderSettledShelf, olderSettledFailed, showMoreSettled)
+          }
+        />
+      );
     }
     if (item.type === "list-working-shelf") {
       return (
@@ -1179,7 +1196,9 @@ export function HomeScreen(props: HomeScreenProps) {
                 // Lifted above the rows so an iOS filter menu's dismissal morph is not covered.
                 ListHeaderComponentStyle={{ zIndex: 1 }}
                 ListFooterComponent={
-                  settledShelfExpanded && threadListLayout.hiddenSettledCount > 0 ? (
+                  settledShelfExpanded &&
+                  !threadListLayout.settledFolders &&
+                  threadListLayout.hiddenSettledCount > 0 ? (
                     <ThreadListShowMoreRow
                       pane={sidebarSurface ? "sidebar" : "screen"}
                       hiddenCount={threadListLayout.hiddenSettledCount}

@@ -11,6 +11,7 @@ import {
   buildThreadListRowItems,
   getThreadListOrderedSection,
   resolveOlderSettledScopes,
+  settledFolderProjectRefs,
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
   threadGroupHeadingPermissions,
@@ -22,6 +23,7 @@ import {
   type ThreadListProjectFolders,
   type ThreadListThreadRow,
 } from "@t3tools/client-runtime/state/thread-list";
+import { unloadedOlderSettledCountsByProject } from "@t3tools/client-runtime/state/threads";
 import {
   createThreadGroupDestinationsCache,
   toggleThreadGroupCollapse,
@@ -892,6 +894,7 @@ function ChatsContent() {
   const boringSidebarEnabled = preferences.boringSidebarEnabled;
   const activeReorderDisabled = workingShelfEnabled || boringSidebarEnabled;
   const [showAllFolderKeys, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const [openSettledFolderKey, setOpenSettledFolderKey] = useState<string | null>(null);
   const { projectFolders, folderScopeByKey } = useMemo(() => {
     if (!boringSidebarEnabled) {
       return { projectFolders: null, folderScopeByKey: new Map<string, HomeProjectScope>() };
@@ -907,6 +910,7 @@ function ChatsContent() {
         groups: toProjectFolderGroups(scopes, projectScope !== null),
         collapsedKeys: new Set(preferences.threadListCollapsedProjectFolders),
         showAllKeys: showAllFolderKeys,
+        openSettledKey: openSettledFolderKey,
       } satisfies ThreadListProjectFolders,
     };
   }, [
@@ -916,6 +920,7 @@ function ChatsContent() {
     projectScope,
     preferences.threadListCollapsedProjectFolders,
     showAllFolderKeys,
+    openSettledFolderKey,
   ]);
   // A thread can stop working when the threads change, or when its exit grace expires.
   const inboxVersion = useSyncExternalStoreWhileVisible(
@@ -983,28 +988,45 @@ function ChatsContent() {
       }),
     [environmentFilter, projectRefs, settlementEnvironmentIds],
   );
+  const olderSettledPageScopes = useMemo(() => {
+    const openFolderRefs = settledFolderProjectRefs(
+      projectFolders && { groups: projectFolders.groups, openKey: projectFolders.openSettledKey },
+    );
+    return openFolderRefs === null
+      ? olderSettledScopes
+      : resolveOlderSettledScopes({
+          environmentIds: olderSettledScopes.map((scope) => scope.environmentId),
+          projectRefs: openFolderRefs,
+        });
+  }, [olderSettledScopes, projectFolders]);
   const olderSettledShelf = useOlderSettledShelf({
-    scopes: olderSettledScopes,
+    scopes: olderSettledPageScopes,
     expanded: settledShelfExpanded,
     // A search lists only matches, so the shelf would page forever; loaded pages stay.
     visibleCount: searchQuery.length === 0 ? settledVisibleCount : 0,
   });
-  const { isListed: isListedSettled, unloadedCount: countUnloadedSettled } = olderSettledShelf;
-  const unloadedSettledCount = useMemo(
-    () =>
-      countUnloadedSettled(
-        threads.filter(
-          (thread) =>
-            thread.archivedAt === null &&
-            olderSettledScopes.some(
-              (scope) =>
-                scope.environmentId === thread.environmentId &&
-                (scope.projectIds === null || scope.projectIds.includes(thread.projectId)),
-            ),
+  const { isListed: isListedSettled } = olderSettledShelf;
+  // The shelf above reads one folder's pages; the counts still cover the whole scope.
+  const { unloadedCount: countUnloadedSettled, environments: settledEnvironments } =
+    useOlderSettledShelf({ scopes: olderSettledScopes, expanded: false, visibleCount: 0 });
+  const { unloadedSettledCount, unloadedSettledCounts } = useMemo(() => {
+    const threadsInScope = threads.filter(
+      (thread) =>
+        thread.archivedAt === null &&
+        olderSettledScopes.some(
+          (scope) =>
+            scope.environmentId === thread.environmentId &&
+            (scope.projectIds === null || scope.projectIds.includes(thread.projectId)),
         ),
-      ),
-    [countUnloadedSettled, threads, olderSettledScopes],
-  );
+    );
+    return {
+      unloadedSettledCount: countUnloadedSettled(threadsInScope),
+      unloadedSettledCounts: unloadedOlderSettledCountsByProject({
+        environments: settledEnvironments,
+        threads: threadsInScope,
+      }),
+    };
+  }, [countUnloadedSettled, settledEnvironments, threads, olderSettledScopes]);
   const layout = useMemo(
     () =>
       buildThreadListItems({
@@ -1031,6 +1053,7 @@ function ChatsContent() {
         toggledGroupKeys,
         isListedSettled,
         unloadedSettledCount,
+        unloadedSettledCounts,
       }),
     [
       pendingOrder,
@@ -1053,12 +1076,18 @@ function ChatsContent() {
       toggledGroupKeys,
       isListedSettled,
       unloadedSettledCount,
+      unloadedSettledCounts,
     ],
   );
   const olderSettledFailed = useOlderSettledShelfGrowth(
     olderSettledShelf,
     layout.listedSettledThreads,
   );
+  const olderSettledState = olderSettledShelf.loading
+    ? "loading"
+    : olderSettledFailed
+      ? "failed"
+      : undefined;
   const pendingTasks = useMemo(() => {
     const scopedProjectKeys =
       projectRefs === null
@@ -1089,6 +1118,9 @@ function ChatsContent() {
         settledCount: layout.settledCount,
         settledShelfExpanded,
         settledShelfHeaderIndex: layout.settledShelfHeaderIndex,
+        settledFolders: layout.settledFolders,
+        hiddenSettledCount: layout.hiddenSettledCount,
+        olderSettledState,
         snoozeLabelNow,
         moveAvailability,
         groupHeadings: layout.groupHeadings,
@@ -1100,6 +1132,7 @@ function ChatsContent() {
       workingShelfExpanded,
       snoozedShelfExpanded,
       settledShelfExpanded,
+      olderSettledState,
       snoozeLabelNow,
       moveAvailability,
       m,
@@ -1371,6 +1404,10 @@ function ChatsContent() {
       ),
     });
   }, []);
+  const toggleSettledFolder = useCallback((folderKey: string) => {
+    setOpenSettledFolderKey((current) => (current === folderKey ? null : folderKey));
+    setSettledVisibleCount(THREAD_LIST_SETTLED_INITIAL_COUNT);
+  }, []);
   const toggleProjectFolderShowAll = useCallback((folderKey: string) => {
     setShowAllFolderKeys((current) => {
       const next = new Set(current);
@@ -1384,11 +1421,6 @@ function ChatsContent() {
     selectNewChatProject(project.environmentId, project.id);
     openNewChatWithDraft();
   }, []);
-  const olderSettledState = olderSettledShelf.loading
-    ? "loading"
-    : olderSettledFailed
-      ? "failed"
-      : undefined;
   const retryOlderSettled = olderSettledShelf.retry;
   const showMoreSettled = useCallback(
     () =>
@@ -1498,6 +1530,7 @@ function ChatsContent() {
 
   const { title: emptyTitle, detail: emptyDetail } = listEmpty;
   const hiddenSettledCount = layout.hiddenSettledCount;
+  const settledInFolders = layout.settledFolders != null;
 
   // Chats stays mounted under a thread. Submit rows only when Chats is visible. A layout effect
   // hands rows known at mount to the list in the commit that mounts it; the list applies them in
@@ -1574,11 +1607,13 @@ function ChatsContent() {
       } else if (entry.type === "list-project-folder") {
         const scope = folderScopeByKey.get(entry.folderKey);
         if (scope === undefined) continue;
-        const targetProject = resolveProjectFolderNewThreadProject({
-          scope,
-          preferredProjectRef: preferredFolderProjectRef,
-          canOperate: (environmentId) => operateScopes.get(environmentId)?.canOperate ?? false,
-        });
+        const targetProject = entry.settled
+          ? undefined
+          : resolveProjectFolderNewThreadProject({
+              scope,
+              preferredProjectRef: preferredFolderProjectRef,
+              canOperate: (environmentId) => operateScopes.get(environmentId)?.canOperate ?? false,
+            });
         listRows.push({
           type: "projectFolder",
           key: entry.key,
@@ -1588,7 +1623,8 @@ function ChatsContent() {
             hiddenCount: entry.hiddenCount,
             dot: entry.dot,
             sidebarPane: inSidebar,
-            onToggle: () => toggleProjectFolder(entry.folderKey),
+            onToggle: () =>
+              (entry.settled ? toggleSettledFolder : toggleProjectFolder)(entry.folderKey),
             ...(targetProject
               ? {
                   newThreadProjectKey: `${targetProject.environmentId}:${targetProject.id}`,
@@ -1605,6 +1641,17 @@ function ChatsContent() {
             hiddenCount: entry.hiddenCount,
             sidebarPane: inSidebar,
             onPress: () => toggleProjectFolderShowAll(entry.folderKey),
+          },
+        });
+      } else if (entry.type === "list-settled-folder-more") {
+        listRows.push({
+          type: "showMore",
+          key: entry.key,
+          data: {
+            hiddenCount: entry.hiddenCount,
+            state: entry.state,
+            onPress: showMoreSettled,
+            sidebarPane: inSidebar,
           },
         });
       } else {
@@ -1633,7 +1680,7 @@ function ChatsContent() {
         key: "empty",
         data: { title: emptyTitle, detail: emptyDetail },
       });
-    if (settledShelfExpanded && hiddenSettledCount > 0) {
+    if (settledShelfExpanded && !settledInFolders && hiddenSettledCount > 0) {
       listRows.push({
         type: "showMore",
         key: "show-more",
@@ -1694,6 +1741,7 @@ function ChatsContent() {
     folderScopeByKey,
     preferredFolderProjectRef,
     toggleProjectFolder,
+    toggleSettledFolder,
     toggleThreadGroup,
     groupDestinationsOf,
     toggleProjectFolderShowAll,
@@ -1703,6 +1751,7 @@ function ChatsContent() {
     emptyDetail,
     settledShelfExpanded,
     hiddenSettledCount,
+    settledInFolders,
     olderSettledState,
     showMoreSettled,
     rows,

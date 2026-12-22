@@ -1113,6 +1113,7 @@ export function renderThreadListProjectFolderRow(input: {
   readonly resolveNewThreadProject: (scope: HomeProjectScope) => EnvironmentProject | undefined;
   readonly onNewThreadInProject: (project: EnvironmentProject) => void;
   readonly onToggle: (folderKey: string) => void;
+  readonly onToggleSettled: (folderKey: string) => void;
   readonly onToggleShowAll: (folderKey: string) => void;
   readonly pane: "screen" | "sidebar";
 }) {
@@ -1128,7 +1129,7 @@ export function renderThreadListProjectFolderRow(input: {
   }
   const scope = input.scopeByKey.get(input.item.folderKey);
   if (scope === undefined) return null;
-  const targetProject = input.resolveNewThreadProject(scope);
+  const targetProject = input.item.settled ? undefined : input.resolveNewThreadProject(scope);
   return (
     <ThreadListProjectFolderHeader
       scope={scope}
@@ -1136,7 +1137,7 @@ export function renderThreadListProjectFolderRow(input: {
       hiddenCount={input.item.hiddenCount}
       dot={input.item.dot}
       disabled={input.item.disabled}
-      onToggle={input.onToggle}
+      onToggle={input.item.settled ? input.onToggleSettled : input.onToggle}
       targetProject={targetProject}
       onNewThreadInProject={input.onNewThreadInProject}
       pane={input.pane}

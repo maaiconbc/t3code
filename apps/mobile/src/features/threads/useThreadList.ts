@@ -14,6 +14,7 @@ import {
   buildThreadListRowItems,
   getThreadListOrderedSection,
   resolveOlderSettledScopes,
+  settledFolderProjectRefs,
   threadListInboxReturns,
   threadListLayoutTime,
   threadListMinute,
@@ -21,6 +22,7 @@ import {
   type ThreadListMessageMatches,
   type ThreadListProjectFolders,
 } from "@t3tools/client-runtime/state/thread-list";
+import { unloadedOlderSettledCountsByProject } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { useLocale, useMessages } from "gt-react-native";
@@ -277,83 +279,110 @@ export function useThreadList(input: {
       }),
     [input.environmentId, input.projectRefs, input.settlementEnvironmentIds],
   );
+  const pageScopes = useMemo(() => {
+    const openFolderRefs = settledFolderProjectRefs(
+      projectFolders && {
+        groups: projectFolders.groups,
+        openKey: projectFolders.openSettledKey ?? null,
+      },
+    );
+    return openFolderRefs === null
+      ? scopes
+      : resolveOlderSettledScopes({
+          environmentIds: scopes.map((scope) => scope.environmentId),
+          projectRefs: openFolderRefs,
+        });
+  }, [scopes, projectFolders]);
   const olderSettledShelf = useOlderSettledShelf({
-    scopes,
+    scopes: pageScopes,
     expanded: input.settledShelfExpanded,
     // A search lists only matches, so the shelf would page forever; loaded pages stay.
     visibleCount: input.searchQuery.trim().length === 0 ? input.settledLimit : 0,
   });
-  const { isListed, unloadedCount } = olderSettledShelf;
-  const layout = useMemo(
-    () =>
-      buildThreadListItems({
-        pendingOrder: input.pendingOrder,
-        threads: threads.filter((thread) => thread.archivedAt === null),
-        environmentId: input.environmentId,
-        projectRefs: input.projectRefs,
-        searchQuery: input.searchQuery,
-        messageMatches: input.searchMatches,
-        ...(input.projectTitleByKey === undefined
-          ? {}
-          : { projectTitleByKey: input.projectTitleByKey }),
-        ...(input.environmentLabelById === undefined
-          ? {}
-          : { environmentLabelById: input.environmentLabelById }),
-        queuedThreadKeys: input.queuedThreadKeys,
-        settledLimit: input.settledLimit,
-        now: layoutTime,
-        workingShelfEnabled,
-        workingShelfExpanded: input.workingShelfExpanded,
-        projectFolders,
-        inboxReturnAt: inbox.returnedAt,
-        isWorking: inbox.isWorking,
-        snoozedShelfExpanded: input.snoozedShelfExpanded,
-        settledShelfExpanded: input.settledShelfExpanded,
-        selectedThreadKey: input.selectedThreadKey,
-        toggledGroupKeys: input.toggledGroupKeys,
-        isListedSettled: isListed,
-        unloadedSettledCount: unloadedCount(
-          threads.filter(
-            (thread) =>
-              thread.archivedAt === null &&
-              scopes.some(
-                (scope) =>
-                  scope.environmentId === thread.environmentId &&
-                  (scope.projectIds === null || scope.projectIds.includes(thread.projectId)),
-              ),
-          ),
+  const { isListed } = olderSettledShelf;
+  // The shelf above reads one folder's pages; the counts still cover the whole scope.
+  const { unloadedCount, environments: settledEnvironments } = useOlderSettledShelf({
+    scopes,
+    expanded: false,
+    visibleCount: 0,
+  });
+  const layout = useMemo(() => {
+    const threadsInScope = threads.filter(
+      (thread) =>
+        thread.archivedAt === null &&
+        scopes.some(
+          (scope) =>
+            scope.environmentId === thread.environmentId &&
+            (scope.projectIds === null || scope.projectIds.includes(thread.projectId)),
         ),
-      }),
-    [
-      input.pendingOrder,
-      threads,
-      input.environmentId,
-      input.projectRefs,
-      input.searchQuery,
-      input.searchMatches,
-      input.projectTitleByKey,
-      input.environmentLabelById,
-      input.queuedThreadKeys,
-      input.settledLimit,
-      layoutTime,
+    );
+    return buildThreadListItems({
+      pendingOrder: input.pendingOrder,
+      threads: threads.filter((thread) => thread.archivedAt === null),
+      environmentId: input.environmentId,
+      projectRefs: input.projectRefs,
+      searchQuery: input.searchQuery,
+      messageMatches: input.searchMatches,
+      ...(input.projectTitleByKey === undefined
+        ? {}
+        : { projectTitleByKey: input.projectTitleByKey }),
+      ...(input.environmentLabelById === undefined
+        ? {}
+        : { environmentLabelById: input.environmentLabelById }),
+      queuedThreadKeys: input.queuedThreadKeys,
+      settledLimit: input.settledLimit,
+      now: layoutTime,
       workingShelfEnabled,
-      input.workingShelfExpanded,
+      workingShelfExpanded: input.workingShelfExpanded,
       projectFolders,
-      inbox.returnedAt,
-      inbox.isWorking,
-      input.snoozedShelfExpanded,
-      input.settledShelfExpanded,
-      input.selectedThreadKey,
-      input.toggledGroupKeys,
-      isListed,
-      unloadedCount,
-      scopes,
-    ],
-  );
+      inboxReturnAt: inbox.returnedAt,
+      isWorking: inbox.isWorking,
+      snoozedShelfExpanded: input.snoozedShelfExpanded,
+      settledShelfExpanded: input.settledShelfExpanded,
+      selectedThreadKey: input.selectedThreadKey,
+      toggledGroupKeys: input.toggledGroupKeys,
+      isListedSettled: isListed,
+      unloadedSettledCount: unloadedCount(threadsInScope),
+      unloadedSettledCounts: unloadedOlderSettledCountsByProject({
+        environments: settledEnvironments,
+        threads: threadsInScope,
+      }),
+    });
+  }, [
+    input.pendingOrder,
+    threads,
+    input.environmentId,
+    input.projectRefs,
+    input.searchQuery,
+    input.searchMatches,
+    input.projectTitleByKey,
+    input.environmentLabelById,
+    input.queuedThreadKeys,
+    input.settledLimit,
+    layoutTime,
+    workingShelfEnabled,
+    input.workingShelfExpanded,
+    projectFolders,
+    inbox.returnedAt,
+    inbox.isWorking,
+    input.snoozedShelfExpanded,
+    input.settledShelfExpanded,
+    input.selectedThreadKey,
+    input.toggledGroupKeys,
+    isListed,
+    unloadedCount,
+    settledEnvironments,
+    scopes,
+  ]);
   const olderSettledFailed = useOlderSettledShelfGrowth(
     olderSettledShelf,
     layout.listedSettledThreads,
   );
+  const olderSettledState = olderSettledShelf.loading
+    ? "loading"
+    : olderSettledFailed
+      ? "failed"
+      : undefined;
   const contentOnlyThreadKeys = useKeySet([...layout.contentOnlyThreadKeys].sort().join("\n"));
   const pendingTasks = useMemo(() => {
     const scopedProjectKeys =
@@ -397,6 +426,9 @@ export function useThreadList(input: {
       settledCount: layout.settledCount,
       settledShelfExpanded: input.settledShelfExpanded,
       settledShelfHeaderIndex: layout.settledShelfHeaderIndex,
+      settledFolders: layout.settledFolders,
+      hiddenSettledCount: layout.hiddenSettledCount,
+      olderSettledState,
       snoozeLabelNow: threadListMinute(input.now),
       pinReorderEnvironmentIds: visibleReorderEnvironmentIds.pinReorderEnvironmentIds,
       activeReorderEnvironmentIds: visibleReorderEnvironmentIds.activeReorderEnvironmentIds,
@@ -419,6 +451,7 @@ export function useThreadList(input: {
     input.queuedThreadKeys,
     moveAvailability,
     input.shelfPreferencesLoaded,
+    olderSettledState,
     messages,
   ]);
   return { layout, items, contentOnlyThreadKeys, olderSettledShelf, olderSettledFailed };
@@ -436,6 +469,7 @@ export function useThreadListProjectFolders(input: {
 }) {
   const { enabled, projectScopes, threads, filterScope, collapsedKeys, selectedThreadKey } = input;
   const [showAllKeys, setShowAllKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const [openSettledKey, setOpenSettledKey] = useState<string | null>(null);
   const scopeByKey = useMemo(() => {
     if (!enabled) return EMPTY_PROJECT_SCOPES;
     const scopes = filterScope !== null ? [filterScope] : projectScopes;
@@ -448,8 +482,9 @@ export function useThreadListProjectFolders(input: {
       groups: toProjectFolderGroups(scopes, filterScope !== null),
       collapsedKeys,
       showAllKeys,
+      openSettledKey,
     };
-  }, [enabled, projectScopes, threads, filterScope, collapsedKeys, showAllKeys]);
+  }, [enabled, projectScopes, threads, filterScope, collapsedKeys, showAllKeys, openSettledKey]);
   const selectedThread =
     selectedThreadKey === null
       ? undefined
@@ -470,6 +505,8 @@ export function useThreadListProjectFolders(input: {
       ? scopedProjectKey(preferredProjectRef.environmentId, preferredProjectRef.projectId)
       : null,
     toggleShowAll,
+    toggleSettledFolder: (folderKey: string) =>
+      setOpenSettledKey((current) => (current === folderKey ? null : folderKey)),
     resolveNewThreadProject: (
       scope: HomeProjectScope,
       canOperate: (environmentId: EnvironmentId) => boolean,

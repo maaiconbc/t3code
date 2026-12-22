@@ -1,4 +1,5 @@
 import { ProjectId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import {
   foldSearchQuery,
   isMessageWordMatch,
@@ -365,6 +366,64 @@ function routeThreadOnly<T extends Pick<EnvironmentThreadShell, "environmentId" 
   return routeThread === undefined ? EMPTY_THREADS : [routeThread];
 }
 
+/** Project folders inside the Settled shelf. One opens at a time, so only its older threads load. */
+export interface SettledProjectFolders {
+  readonly groups: ReadonlyArray<{
+    readonly key: string;
+    readonly memberProjectRefs: ReadonlyArray<ScopedProjectRef>;
+  }>;
+  readonly openKey: string | null;
+}
+
+/**
+ * The projects the Settled shelf reads older threads for: the open folder's, or null for the
+ * whole scope when the shelf has no folders. A lone project needs none.
+ */
+export function settledFolderProjectRefs(
+  folders: SettledProjectFolders | null,
+): ReadonlyArray<ScopedProjectRef> | null {
+  if (folders === null || folders.groups.length < 2) return null;
+  return folders.groups.find((group) => group.key === folders.openKey)?.memberProjectRefs ?? [];
+}
+
+export interface SettledProjectFolder<T> {
+  readonly key: string;
+  readonly open: boolean;
+  /** Every settled thread in the folder, loaded or not. */
+  readonly count: number;
+  /** The rows it shows: its page while open, else only the open thread. */
+  readonly threads: readonly T[];
+}
+
+function groupSettledThreads<T extends Pick<EnvironmentThreadShell, "environmentId" | "projectId">>(
+  folders: SettledProjectFolders,
+  threads: readonly T[],
+  unloadedCounts: ReadonlyMap<string, number> | undefined,
+) {
+  const grouped = folders.groups.map((group) => ({
+    key: group.key,
+    open: group.key === folders.openKey,
+    count: 0,
+    threads: [] as T[],
+  }));
+  const folderByProject = new Map<string, (typeof grouped)[number]>();
+  folders.groups.forEach((group, index) => {
+    const folder = grouped[index]!;
+    for (const ref of group.memberProjectRefs) {
+      const key = `${ref.environmentId}:${ref.projectId}`;
+      folderByProject.set(key, folder);
+      folder.count += unloadedCounts?.get(key) ?? 0;
+    }
+  });
+  for (const thread of threads) {
+    const folder = folderByProject.get(`${thread.environmentId}:${thread.projectId}`);
+    if (folder === undefined) continue;
+    folder.threads.push(thread);
+    folder.count += 1;
+  }
+  return grouped.filter((folder) => folder.count > 0);
+}
+
 export interface DeriveThreadListShelvesInput<
   T extends Pick<EnvironmentThreadShell, "environmentId" | "id">,
 > {
@@ -379,6 +438,9 @@ export interface DeriveThreadListShelvesInput<
   readonly settledLimit: number;
   readonly isListedSettled?: ((thread: T) => boolean) | undefined;
   readonly unloadedSettledCount?: number | undefined;
+  readonly settledFolders?: SettledProjectFolders | null | undefined;
+  /** `unloadedSettledCount` per project, for the folders. */
+  readonly unloadedSettledCounts?: ReadonlyMap<string, number> | undefined;
 }
 
 export interface DerivedThreadListShelves<T> {
@@ -390,16 +452,24 @@ export interface DerivedThreadListShelves<T> {
   readonly workingCount: number;
   readonly snoozedCount: number;
   readonly settledCount: number;
+  /** Settled threads left to show, in the open folder when the shelf has folders. */
   readonly hiddenSettledCount: number;
+  /** Null when the shelf is closed or lists its threads without folders. */
+  readonly settledFolders: ReadonlyArray<SettledProjectFolder<T>> | null;
 }
 
 export function deriveThreadListShelves<
-  T extends Pick<EnvironmentThreadShell, "environmentId" | "id" | "group">,
+  T extends Pick<EnvironmentThreadShell, "environmentId" | "id" | "projectId" | "group">,
 >(input: DeriveThreadListShelvesInput<T>): DerivedThreadListShelves<T> {
+  const folders =
+    input.settledFolders && input.settledFolders.groups.length > 1 && input.settledShelfExpanded
+      ? groupSettledThreads(input.settledFolders, input.settledThreads, input.unloadedSettledCounts)
+      : null;
+  const openFolder = folders?.find((folder) => folder.open);
+  const shelfThreads: readonly T[] =
+    folders === null ? input.settledThreads : (openFolder?.threads ?? EMPTY_THREADS);
   const listedSettledThreads =
-    input.isListedSettled === undefined
-      ? input.settledThreads
-      : input.settledThreads.filter(input.isListedSettled);
+    input.isListedSettled === undefined ? shelfThreads : shelfThreads.filter(input.isListedSettled);
   const settledCount = input.settledThreads.length + (input.unloadedSettledCount ?? 0);
   // The limit counts threads in settled order, so a large group fills a page and loads no further.
   // Older members sort below the rows already shown, so they never push one off the page.
@@ -415,19 +485,33 @@ export function deriveThreadListShelves<
         input.parkedRouteThreadKey,
     )
       ? undefined
-      : input.settledThreads.find(
+      : shelfThreads.find(
           (thread) =>
             scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)) ===
             input.parkedRouteThreadKey,
         );
   const pagedSettled = routeSettled === undefined ? limited : [...limited, routeSettled];
   // A group's shown members list together under one heading, at its newest member's place.
-  const visibleSettledThreads = adjacentGroupMembers(
-    pagedSettled.length === input.settledThreads.length ? input.settledThreads : pagedSettled,
-  );
-  const renderedSettledThreads = input.settledShelfExpanded
-    ? visibleSettledThreads
-    : routeThreadOnly(visibleSettledThreads, input.parkedRouteThreadKey);
+  // Project folders have no group headings, so their rows keep the settled order.
+  const visibleSettledThreads =
+    folders !== null
+      ? pagedSettled
+      : adjacentGroupMembers(
+          pagedSettled.length === input.settledThreads.length ? input.settledThreads : pagedSettled,
+        );
+  const settledFolders =
+    folders?.map((folder) => ({
+      ...folder,
+      threads: folder.open
+        ? visibleSettledThreads
+        : routeThreadOnly(folder.threads, input.parkedRouteThreadKey),
+    })) ?? null;
+  const renderedSettledThreads =
+    settledFolders !== null
+      ? settledFolders.flatMap((folder) => folder.threads)
+      : input.settledShelfExpanded
+        ? visibleSettledThreads
+        : routeThreadOnly(visibleSettledThreads, input.parkedRouteThreadKey);
   const visibleSnoozedThreads = input.snoozedShelfExpanded
     ? input.snoozedThreads
     : routeThreadOnly(input.snoozedThreads, input.parkedRouteThreadKey);
@@ -444,7 +528,11 @@ export function deriveThreadListShelves<
     workingCount: input.workingThreads.length,
     snoozedCount: input.snoozedThreads.length,
     settledCount,
-    hiddenSettledCount: Math.max(0, settledCount - visibleSettledThreads.length),
+    hiddenSettledCount: Math.max(
+      0,
+      (folders === null ? settledCount : (openFolder?.count ?? 0)) - visibleSettledThreads.length,
+    ),
+    settledFolders,
   };
 }
 

@@ -341,6 +341,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     scopeByKey: folderScopeByKey,
     preferredProjectKey: preferredFolderProjectKey,
     toggleShowAll: toggleProjectFolderShowAll,
+    toggleSettledFolder,
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
     enabled: boringSidebarEnabled,
@@ -441,7 +442,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
     });
   const baseListItems: readonly Exclude<SidebarListItem, ThreadListShelfSpacerItem>[] =
-    settledShelfExpanded && threadListLayout.hiddenSettledCount > 0
+    settledShelfExpanded &&
+    !threadListLayout.settledFolders &&
+    threadListLayout.hiddenSettledCount > 0
       ? [
           ...threadListItems,
           {
@@ -756,6 +759,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             ),
           onNewThreadInProject,
           onToggle: toggleProjectFolder,
+          onToggleSettled: (folderKey) => {
+            toggleSettledFolder(folderKey);
+            setSettledVisibleCount(THREAD_LIST_SETTLED_INITIAL_COUNT);
+          },
           onToggleShowAll: toggleProjectFolderShowAll,
           pane: "sidebar",
         });
@@ -789,6 +796,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
           />
         );
+      case "list-settled-folder-more":
       case "list-show-more":
         return (
           <ThreadListShowMoreRow
