@@ -225,7 +225,10 @@ describe("SidebarChromeFooter at the narrowest sidebar", () => {
     await using screen = await render(
       <SidebarProvider style={{ "--sidebar-width": "13rem" } as CSSProperties}>
         <Sidebar>
-          <SidebarChromeFooter isElectron />
+          <SidebarChromeFooter
+            isElectron
+            settled={{ count: 0, expanded: false, onToggle: () => {} }}
+          />
         </Sidebar>
       </SidebarProvider>,
     );
