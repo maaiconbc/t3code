@@ -41,9 +41,9 @@ diff --git a/apps/desktop/src/updates/DesktopUpdates.ts b/apps/desktop/src/updat
 index ef092e4e7d..0df7b0d896 100644
 --- a/apps/desktop/src/updates/DesktopUpdates.ts
 +++ b/apps/desktop/src/updates/DesktopUpdates.ts
-@@ -531,7 +531,7 @@ export const make = Effect.gen(function* () {
-         appImage: Option.getOrUndefined(config.appImagePath),
-         isDebPackage,
+@@ -583,7 +583,7 @@ export const make = Effect.gen(function* () {
+         platform: environment.platform,
+         canInstallLinuxPackage,
          manualInstall,
 -        disabledByEnv: config.disableAutoUpdate,
 +        disabledByEnv: true,
